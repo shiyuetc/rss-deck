@@ -1,0 +1,15 @@
+[package]
+name = "rss-deck"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+description = "RSS Deck desktop application"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
