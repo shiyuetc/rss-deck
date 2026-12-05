@@ -7,15 +7,28 @@ use tauri::Manager;
 async fn initialize(app: &tauri::AppHandle) -> Result<(), Box<dyn Error + Send + Sync>> {
     let database = Database::open(app.path().app_data_dir()?).await?;
     app.manage(database);
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| std::io::Error::other("main window not found"))?;
+    // Create the webview only after state is ready for its first IPC request.
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .ok_or_else(|| std::io::Error::other("main window configuration not found"))?;
+    let window = tauri::WebviewWindowBuilder::from_config(app, config)?.build()?;
     window.show()?;
     Ok(())
 }
 
 fn main() -> ExitCode {
     let result = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            rss_deck::decks::commands::list_decks,
+            rss_deck::decks::commands::create_deck,
+            rss_deck::decks::commands::rename_deck,
+            rss_deck::decks::commands::delete_deck,
+            rss_deck::decks::commands::reorder_decks,
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

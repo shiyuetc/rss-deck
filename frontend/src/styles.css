@@ -21,7 +21,11 @@
   --nav-item-height: 36px;
   --icon-size: 20px;
   --space-1: 4px;
+  --space-2: 8px;
   --space-3: 12px;
+  --space-4: 16px;
+  --deck-width: 300px;
+  --color-overlay: #18223240;
   --radius-control: 6px;
   --motion-fast: 100ms;
   --motion-easing: cubic-bezier(0.2, 0, 0, 1);

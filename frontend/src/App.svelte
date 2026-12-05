@@ -1,14 +1,12 @@
 <script lang="ts">
   import TitleBar from './components/TitleBar.svelte';
-  import Navigation from './components/Navigation.svelte';
-  import MainContent from './components/MainContent.svelte';
+  import DeckWorkspace from './components/DeckWorkspace.svelte';
 </script>
 
 <div class="app-shell">
   <TitleBar />
   <div class="workspace">
-    <Navigation />
-    <MainContent />
+    <DeckWorkspace />
   </div>
 </div>
 

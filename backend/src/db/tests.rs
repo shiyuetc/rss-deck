@@ -10,7 +10,7 @@ fn temporary_directory() -> tempfile::TempDir {
 }
 
 #[test]
-fn initializes_file_and_connection_settings_without_domain_tables() {
+fn initializes_file_and_connection_settings() {
     let directory = temporary_directory();
     block_on(async {
         let nested = directory.path().join("nested");
@@ -28,13 +28,13 @@ fn initializes_file_and_connection_settings_without_domain_tables() {
             let journal: String =
                 connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
             let tables: i32 = connection.query_row(
-                "SELECT count(*) FROM sqlite_schema WHERE type = 'table'",
+                "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
                 [],
                 |row| row.get(0),
             )?;
             assert_eq!(
                 (version, foreign_keys, timeout, synchronous, tables),
-                (1, 1, 5000, 2, 0)
+                (2, 1, 5000, 2, 1)
             );
             assert_eq!(journal, "wal");
             Ok(())
@@ -83,7 +83,7 @@ fn reopens_existing_database_and_preserves_bound_data() {
 fn applies_pending_migrations_in_order_only_once() {
     let directory = temporary_directory();
     let mut connection = Connection::open(directory.path().join(DATABASE_FILENAME)).unwrap();
-    migrations::apply(&mut connection, migrations::MIGRATIONS).unwrap();
+    migrations::apply(&mut connection, &migrations::MIGRATIONS[..1]).unwrap();
     let upgrades = [
         Migration { version: 1, sql: migrations::MIGRATIONS[0].sql },
         Migration { version: 2, sql: "CREATE TABLE test_migration (value INTEGER); INSERT INTO test_migration VALUES (1);" },
@@ -110,7 +110,7 @@ fn applies_pending_migrations_in_order_only_once() {
 fn migration_failure_rolls_back_all_pending_changes_and_version() {
     let directory = temporary_directory();
     let mut connection = Connection::open(directory.path().join(DATABASE_FILENAME)).unwrap();
-    migrations::apply(&mut connection, migrations::MIGRATIONS).unwrap();
+    migrations::apply(&mut connection, &migrations::MIGRATIONS[..1]).unwrap();
     let upgrades = [
         Migration {
             version: 1,
@@ -285,6 +285,26 @@ fn serializes_concurrent_operations_off_the_calling_thread() {
             .await
             .unwrap(),
             16
+        );
+    });
+}
+
+#[test]
+fn upgrades_version_one_and_preserves_decks_on_reopen() {
+    let directory = temporary_directory();
+    let mut connection = Connection::open(directory.path().join(DATABASE_FILENAME)).unwrap();
+    migrations::apply(&mut connection, &migrations::MIGRATIONS[..1]).unwrap();
+    drop(connection);
+    block_on(async {
+        let db = Database::open(directory.path().into()).await.unwrap();
+        crate::decks::create(&db, "Existing deck".into())
+            .await
+            .unwrap();
+        drop(db);
+        let db = Database::open(directory.path().into()).await.unwrap();
+        assert_eq!(
+            crate::decks::list(&db).await.unwrap()[0].name,
+            "Existing deck"
         );
     });
 }

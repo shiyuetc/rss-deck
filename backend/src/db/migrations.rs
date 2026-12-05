@@ -9,10 +9,16 @@ pub(super) struct Migration {
     pub sql: &'static str,
 }
 
-pub(super) const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    sql: include_str!("../../migrations/0001_database_identity.sql"),
-}];
+pub(super) const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        sql: include_str!("../../migrations/0001_database_identity.sql"),
+    },
+    Migration {
+        version: 2,
+        sql: include_str!("../../migrations/0002_decks.sql"),
+    },
+];
 
 pub(super) fn apply(
     connection: &mut Connection,
