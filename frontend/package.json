@@ -22,5 +22,8 @@
     "svelte-check": "4.7.9",
     "typescript": "5.9.3",
     "vite": "7.3.8"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
   }
 }

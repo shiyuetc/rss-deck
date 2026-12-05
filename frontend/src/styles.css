@@ -1,0 +1,21 @@
+:root {
+  font-family: 'Segoe UI', sans-serif;
+  color: #182232;
+  background: #f5f7fa;
+  font-synthesis: none;
+  --color-surface: #f5f7fa;
+  --color-text: #182232;
+  --color-control-hover: #e5e9ef;
+  --color-control-pressed: #d6dde6;
+  --color-close-hover: #c42b1c;
+  --color-close-pressed: #a92318;
+  --color-on-danger: #fff;
+  --color-focus: #2563eb;
+  --titlebar-height: 36px;
+  --window-control-width: 46px;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; }
+body { overflow: hidden; }
+button { font: inherit; }
