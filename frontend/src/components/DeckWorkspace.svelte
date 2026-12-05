@@ -152,7 +152,7 @@
   button:active:enabled { background: var(--color-control-pressed); }
   button:disabled { color: var(--color-muted); opacity: 0.55; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  .deck { width: var(--deck-width); max-width: 100%; min-width: 0; background: var(--color-nav-surface); border-radius: var(--radius-control); overflow-y: auto; }
+  .deck { width: var(--deck-width); min-width: 0; background: var(--color-nav-surface); border-radius: var(--radius-control); overflow-y: auto; }
   header { padding: var(--space-3); }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
   .deck h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
