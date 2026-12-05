@@ -1,7 +1,7 @@
 :root {
   font-family: 'Segoe UI', sans-serif;
-  color: #182232;
-  background: #f5f7fa;
+  color: var(--color-text);
+  background: var(--color-surface);
   font-synthesis: none;
   --color-surface: #f5f7fa;
   --color-text: #182232;
@@ -13,9 +13,27 @@
   --color-focus: #2563eb;
   --titlebar-height: 36px;
   --window-control-width: 46px;
+  --color-nav-surface: #eef1f5;
+  --color-selected: #dfe6ef;
+  --color-selected-text: #182232;
+  --color-muted: #687587;
+  --nav-rail-width: 48px;
+  --nav-item-height: 36px;
+  --icon-size: 20px;
+  --space-1: 4px;
+  --space-3: 12px;
+  --radius-control: 6px;
+  --motion-fast: 100ms;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
 }
 
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; height: 100%; margin: 0; }
 body { overflow: hidden; }
 button { font: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+  }
+}

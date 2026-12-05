@@ -1,12 +1,15 @@
 <script lang="ts">
   import TitleBar from './components/TitleBar.svelte';
+  import Navigation from './components/Navigation.svelte';
+  import MainContent from './components/MainContent.svelte';
 </script>
 
 <div class="app-shell">
   <TitleBar />
-  <main>
-    <h1>RSS Deck</h1>
-  </main>
+  <div class="workspace">
+    <Navigation />
+    <MainContent />
+  </div>
 </div>
 
 <style>
@@ -18,16 +21,10 @@
     color: var(--color-text);
   }
 
-  main {
+  .workspace {
     display: grid;
+    grid-template-columns: var(--nav-rail-width) minmax(0, 1fr);
     min-width: 0;
-    overflow: auto;
-    place-items: center;
-  }
-
-  h1 {
-    font-size: 2rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
+    min-height: 0;
   }
 </style>
