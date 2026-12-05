@@ -13,3 +13,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3.27.0"
