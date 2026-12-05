@@ -1,18 +1,27 @@
-<main>
-  <h1>RSS Deck</h1>
-</main>
+<script lang="ts">
+  import TitleBar from './components/TitleBar.svelte';
+</script>
+
+<div class="app-shell">
+  <TitleBar />
+  <main>
+    <h1>RSS Deck</h1>
+  </main>
+</div>
 
 <style>
-  :global(body) {
-    margin: 0;
-    background: #f5f7fa;
-    color: #182232;
-    font-family: 'Segoe UI', sans-serif;
+  .app-shell {
+    height: 100%;
+    display: grid;
+    grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
+    background: var(--color-surface);
+    color: var(--color-text);
   }
 
   main {
     display: grid;
-    min-height: 100vh;
+    min-width: 0;
+    overflow: auto;
     place-items: center;
   }
 
