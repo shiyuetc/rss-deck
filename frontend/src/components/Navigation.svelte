@@ -4,9 +4,18 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Plus from '@lucide/svelte/icons/plus';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Settings from '@lucide/svelte/icons/settings';
 
-  let { onadd, onlist, busy = false }: { onadd: () => void; onlist: () => void; busy?: boolean } = $props();
+  let { onadd, onlist, onrefresh, busy = false, canRefresh, refreshing }: {
+    onadd: () => void;
+    onlist: () => void;
+    onrefresh: () => void;
+    busy?: boolean;
+    canRefresh: boolean;
+    refreshing: boolean;
+  } = $props();
+  const refreshLabel = $derived(refreshing ? 'フィードを更新中' : 'フィードを更新');
 
   const themes = [
     { value: 'light', label: 'ライト' },
@@ -60,6 +69,10 @@
   </button>
   <button class="item" aria-label="デック追加" title="デック追加" onclick={onadd} disabled={busy}>
     <span class="icon"><Plus size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
+  </button>
+  <button type="button" class="item" aria-label={refreshLabel} title={refreshLabel}
+    aria-busy={refreshing} onclick={onrefresh} disabled={busy || !canRefresh}>
+    <span class="icon"><RefreshCw size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
   </button>
   <button type="button" class="item settings" aria-label="設定" title="設定" popovertarget="app-settings">
     <span class="icon"><Settings size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>

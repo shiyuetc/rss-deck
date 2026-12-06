@@ -13,7 +13,7 @@
   let decks = $state<Deck[]>([]);
   let articles = $state(new Map<number, Article[]>());
   let refreshing = $state(false);
-  let refreshNotice = $state('');
+  let refreshError = $state('');
   let articleError = $state('');
   let busy = $state(true);
   let loaded = $state(false);
@@ -86,20 +86,20 @@
   }
 
   async function refreshArticles() {
-    if (busy || !loaded) return;
+    if (busy || !loaded || decks.length === 0) return;
     busy = true;
     refreshing = true;
-    refreshNotice = '';
+    refreshError = '';
     try {
       const results = await invoke<RefreshResult[]>('refresh_feeds');
       const failures = results.filter(result => result.status === 'failed');
-      const saved = results.filter(result => result.status === 'saved').length;
-      const errors = [...new Set(failures.map(result => result.message))];
-      refreshNotice = results.length === 0 ? '登録済みのフィードはありません。'
-        : `${saved}件のフィードを更新しました。${failures.length ? ` ${failures.length}件失敗。${errors.join(' ')}` : ''}`;
+      if (failures.length > 0) {
+        const errors = [...new Set(failures.map(result => result.message))];
+        refreshError = `${failures.length}件のフィードを更新できませんでした。${errors.join(' ')}`;
+      }
       await loadArticles();
     } catch (reason) {
-      refreshNotice = message(reason);
+      refreshError = message(reason);
     } finally {
       refreshing = false;
       busy = false;
@@ -336,14 +336,10 @@
 </script>
 
 <svelte:window onblur={stopDrag} />
-<Navigation onadd={() => void open('create')} onlist={focusList} busy={busy || !loaded} />
+<Navigation onadd={() => void open('create')} onlist={focusList} onrefresh={refreshArticles}
+  busy={busy || !loaded} canRefresh={decks.length > 0} {refreshing} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
-  {#if loaded && decks.length > 0}
-    <div class="refresh-bar">
-      <button class="primary" disabled={busy} onclick={refreshArticles}>{refreshing ? '更新中…' : 'フィードを更新'}</button>
-      {#if refreshNotice}<span role="status">{refreshNotice}</span>{/if}
-    </div>
-  {/if}
+  {#if refreshError}<div class="notice" role="alert">{refreshError}</div>{/if}
   {#if articleError}<div class="notice" role="alert">{articleError} <button onclick={load} disabled={busy}>再読み込み</button></div>{/if}
   {#if error}
     <div class="notice" role="alert">{error} <button onclick={load} disabled={busy}>再読み込み</button></div>
@@ -534,7 +530,6 @@
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
   .empty button { color: var(--color-text); background: var(--color-selected); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
-  .refresh-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) var(--space-3) 0; font-size: 13px; }
   .article-list { list-style: none; margin: 0; padding: 0 0 var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
   .article-list li { padding: var(--space-2) var(--space-3); }
   .article-list li + li { border-top: 1px solid var(--color-control-pressed); }
