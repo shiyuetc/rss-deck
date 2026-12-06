@@ -341,7 +341,16 @@
   button:active:enabled { background: var(--color-control-pressed); }
   button:disabled { color: var(--color-muted); opacity: 0.55; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  .deck { width: var(--deck-width); min-width: 0; background: var(--color-nav-surface); border-radius: var(--radius-control); overflow-y: auto; }
+  .deck {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: var(--deck-width);
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-nav-surface);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
   header { padding: var(--space-3); }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
   .deck h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -351,7 +360,7 @@
   .empty button { color: var(--color-text); background: var(--color-selected); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
   .refresh-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) var(--space-3) 0; font-size: 13px; }
-  .article-list { list-style: none; margin: 0; padding: 0 var(--space-3) var(--space-3); overflow-wrap: anywhere; }
+  .article-list { list-style: none; margin: 0; padding: 0 var(--space-3) var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
   .article-list li { border-top: 1px solid var(--color-control-pressed); padding: var(--space-2) 0; }
   .article-list h3 { font-size: 14px; margin: 0 0 var(--space-1); }
   .article-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); color: var(--color-muted); font-size: 12px; }
