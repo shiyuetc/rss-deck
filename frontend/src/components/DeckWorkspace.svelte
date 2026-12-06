@@ -541,7 +541,7 @@
   .article-list h3 { font-size: 14px; margin: 0 0 var(--space-1); }
   .article-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); color: var(--color-muted); font-size: 12px; }
   .article-list p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: 13px; margin: var(--space-1) 0 0; }
-  .article-empty { padding: var(--space-2) var(--space-3) 0; margin: 0; color: var(--color-muted); font-size: 13px; }
+  .article-empty { padding: var(--space-2) var(--space-3) 0; margin: 0; color: var(--color-muted); font-size: 13px; text-align: center; }
   dialog { width: 360px; max-width: calc(100vw - 2 * var(--space-3)); max-height: calc(100vh - 2 * var(--space-3)); padding: var(--space-4); border: 1px solid var(--color-control-pressed); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-panel-surface); }
   dialog::backdrop { background: var(--color-overlay); }
   form { display: grid; gap: var(--space-2); }
