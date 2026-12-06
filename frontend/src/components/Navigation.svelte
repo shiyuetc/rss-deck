@@ -158,7 +158,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     width: 100%;
-    min-height: 24px;
+    min-height: var(--menu-item-height);
     padding: 0 var(--space-2);
     border: 0;
     border-radius: var(--space-1);

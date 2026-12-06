@@ -533,7 +533,12 @@
     box-shadow: 0 4px 12px var(--color-overlay);
   }
   .deck-menu:popover-open { display: grid; }
-  .deck-menu button { text-align: start; font-size: 13px; }
+  .deck-menu button {
+    min-height: var(--menu-item-height);
+    padding-block: 0;
+    text-align: start;
+    font-size: 13px;
+  }
   .deck-menu .delete-action { color: var(--color-danger-text); }
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
   .empty button { color: var(--color-text); background: var(--color-selected); }
