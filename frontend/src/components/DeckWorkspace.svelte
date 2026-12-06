@@ -440,7 +440,7 @@
   </span>
 {/snippet}
 
-<dialog class="article-dialog" bind:this={articleDialog} aria-labelledby="article-dialog-title">
+<dialog class="article-dialog" bind:this={articleDialog} aria-labelledby="article-dialog-title" closedby="any">
   {#if selectedArticle}
     <header class="article-dialog-header">
       {@render articleMeta(selectedArticle)}
