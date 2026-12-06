@@ -66,7 +66,6 @@
   </button>
   <div id="app-settings" class="settings-menu" popover="auto" role="group" aria-label="設定"
     ontoggle={(event) => { if (event.newState === 'closed') showThemes = false; }}>
-    <p>設定</p>
     <div class="theme-row">
       <button type="button" bind:this={themeButton} aria-expanded={showThemes} aria-controls="theme-options"
         onclick={() => { showThemes = !showThemes; }} onkeydown={openThemesWithKeyboard}>
@@ -77,8 +76,10 @@
         {#each themes as option (option.value)}
           <button type="button" aria-pressed={theme === option.value}
             onclick={() => selectTheme(option.value)} onkeydown={closeThemesWithKeyboard}>
+            <span class="theme-check" aria-hidden="true">
+              {#if theme === option.value}<Check size={15} />{/if}
+            </span>
             {option.label}
-            {#if theme === option.value}<Check size={15} aria-hidden="true" />{/if}
           </button>
         {/each}
       </div>
@@ -119,6 +120,7 @@
   .item:disabled { color: var(--color-muted); cursor: not-allowed; }
   .icon { display: grid; place-items: center; flex: 0 0 calc(var(--nav-rail-width) - 2 * var(--space-1)); }
   .settings-menu, .theme-menu {
+    min-width: 104px;
     padding: var(--space-1);
     border: 1px solid var(--color-control-pressed);
     border-radius: var(--radius-control);
@@ -133,28 +135,28 @@
     align-self: end;
     justify-self: start;
     margin: 0 0 0 var(--space-1);
-    min-width: 112px;
     overflow: visible;
   }
-  .settings-menu p { margin: 0; padding: var(--space-1) var(--space-2); color: var(--color-muted); font-size: 12px; }
   .theme-row { position: relative; }
-  .theme-menu { position: absolute; inset-inline-start: calc(100% + var(--space-2)); inset-block-end: 0; min-width: 144px; }
+  .theme-menu { position: absolute; inset-inline-start: calc(100% + var(--space-1) + 1px); inset-block-end: calc(-1 * var(--space-1) - 1px); }
   .theme-row button {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
     width: 100%;
-    min-height: 32px;
-    padding: var(--space-1) var(--space-2);
+    min-height: 24px;
+    padding: 0 var(--space-2);
     border: 0;
-    border-radius: var(--radius-control);
+    border-radius: var(--space-1);
     background: transparent;
     color: inherit;
     text-align: start;
     white-space: nowrap;
   }
-  .theme-row button[aria-expanded='true'], .theme-row button[aria-pressed='true'] { background: var(--color-selected); }
+  .theme-menu button { justify-content: flex-start; }
+  .theme-check { display: grid; place-items: center; flex: 0 0 15px; }
+  .theme-row button[aria-expanded='true'] { background: var(--color-selected); }
   .theme-row button:hover { background: var(--color-control-hover); }
-  .theme-row button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .theme-row button:focus-visible { outline: 1px solid var(--color-focus); outline-offset: -1px; }
 </style>
