@@ -31,8 +31,10 @@ fn main() -> ExitCode {
             rss_deck::feeds::list_deck_feeds,
             rss_deck::feeds::add_deck_feed,
             rss_deck::feeds::remove_deck_feed,
+            rss_deck::feeds::refresh::refresh_feeds,
         ])
         .setup(|app| {
+            app.manage(rss_deck::feeds::refresh::RefreshState::default());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = initialize(&handle).await {

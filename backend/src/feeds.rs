@@ -3,6 +3,8 @@ use rusqlite::{params, TransactionBehavior};
 use serde::Serialize;
 use tauri::{State, Url};
 
+pub mod refresh;
+
 #[derive(Debug, Serialize)]
 pub struct Feed {
     id: i64,
