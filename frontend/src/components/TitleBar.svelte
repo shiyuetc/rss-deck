@@ -130,6 +130,6 @@
   .close:hover:enabled { background: var(--color-close-hover); color: var(--color-on-danger); }
   .close:active:enabled { background: var(--color-close-pressed); color: var(--color-on-danger); }
   svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1; pointer-events: none; }
-  .error { position: fixed; top: var(--titlebar-height); left: 12px; right: 12px; margin: 0; padding: 8px; background: var(--color-surface); color: var(--color-close-hover); font-size: 12px; }
+  .error { position: fixed; top: var(--titlebar-height); left: 12px; right: 12px; margin: 0; padding: 8px; background: var(--color-surface); color: var(--color-danger-text); font-size: 12px; }
   @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 </style>

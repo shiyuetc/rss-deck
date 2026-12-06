@@ -1,9 +1,57 @@
 <script lang="ts">
+  import { tick } from 'svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Plus from '@lucide/svelte/icons/plus';
   import Settings from '@lucide/svelte/icons/settings';
 
   let { onadd, onlist, busy = false }: { onadd: () => void; onlist: () => void; busy?: boolean } = $props();
+
+  const themes = [
+    { value: 'light', label: 'ライト' },
+    { value: 'dark', label: 'ダーク' },
+  ] as const;
+  type Theme = (typeof themes)[number]['value'];
+  const themeKey = 'rss-deck.theme';
+  let theme = $state(readTheme());
+  let showThemes = $state(false);
+  let themeButton: HTMLButtonElement;
+  let submenu: HTMLElement;
+
+  function readTheme(): Theme {
+    try {
+      return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  }
+
+  $effect.pre(() => { document.documentElement.dataset.theme = theme; });
+
+  function selectTheme(value: Theme) {
+    theme = value;
+    try {
+      localStorage.setItem(themeKey, value);
+    } catch (error) {
+      console.error('Could not save theme preference:', error);
+    }
+  }
+
+  async function openThemesWithKeyboard(event: KeyboardEvent) {
+    if (event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    showThemes = true;
+    await tick();
+    submenu?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  }
+
+  function closeThemesWithKeyboard(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'Escape') return;
+    event.preventDefault();
+    showThemes = false;
+    themeButton.focus();
+  }
 </script>
 
 <nav aria-label="メインナビゲーション">
@@ -13,9 +61,29 @@
   <button class="item" aria-label="デック追加" title="デック追加" onclick={onadd} disabled={busy}>
     <span class="icon"><Plus size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
   </button>
-  <button class="item settings" aria-label="設定（未実装）" title="設定（未実装）">
+  <button type="button" class="item settings" aria-label="設定" title="設定" popovertarget="app-settings">
     <span class="icon"><Settings size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
   </button>
+  <div id="app-settings" class="settings-menu" popover="auto" role="group" aria-label="設定"
+    ontoggle={(event) => { if (event.newState === 'closed') showThemes = false; }}>
+    <p>設定</p>
+    <div class="theme-row">
+      <button type="button" bind:this={themeButton} aria-expanded={showThemes} aria-controls="theme-options"
+        onclick={() => { showThemes = !showThemes; }} onkeydown={openThemesWithKeyboard}>
+        テーマ
+        <ChevronRight size={14} aria-hidden="true" />
+      </button>
+      <div id="theme-options" class="theme-menu" role="group" aria-label="テーマ" hidden={!showThemes} bind:this={submenu}>
+        {#each themes as option (option.value)}
+          <button type="button" aria-pressed={theme === option.value}
+            onclick={() => selectTheme(option.value)} onkeydown={closeThemesWithKeyboard}>
+            {option.label}
+            {#if theme === option.value}<Check size={15} aria-hidden="true" />{/if}
+          </button>
+        {/each}
+      </div>
+    </div>
+  </div>
 </nav>
 
 <style>
@@ -43,10 +111,50 @@
     transition: background-color var(--motion-fast) var(--motion-easing);
   }
   .settings { margin-top: auto; }
+  .settings:has(+ :popover-open) { background: var(--color-selected); }
   .selected { background: var(--color-selected); color: var(--color-selected-text); }
   .item:hover:enabled { background: var(--color-control-hover); }
   .item:active:enabled { background: var(--color-control-pressed); }
   .item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   .item:disabled { color: var(--color-muted); cursor: not-allowed; }
   .icon { display: grid; place-items: center; flex: 0 0 calc(var(--nav-rail-width) - 2 * var(--space-1)); }
+  .settings-menu, .theme-menu {
+    padding: var(--space-1);
+    border: 1px solid var(--color-control-pressed);
+    border-radius: var(--radius-control);
+    background: var(--color-panel-surface);
+    color: var(--color-text);
+    box-shadow: 0 4px 12px var(--color-overlay);
+    font-size: 13px;
+  }
+  .settings-menu {
+    inset: auto;
+    position-area: inline-end span-block-start;
+    align-self: end;
+    justify-self: start;
+    margin: 0 0 0 var(--space-1);
+    min-width: 112px;
+    overflow: visible;
+  }
+  .settings-menu p { margin: 0; padding: var(--space-1) var(--space-2); color: var(--color-muted); font-size: 12px; }
+  .theme-row { position: relative; }
+  .theme-menu { position: absolute; inset-inline-start: calc(100% + var(--space-2)); inset-block-end: 0; min-width: 144px; }
+  .theme-row button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 32px;
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    white-space: nowrap;
+  }
+  .theme-row button[aria-expanded='true'], .theme-row button[aria-pressed='true'] { background: var(--color-selected); }
+  .theme-row button:hover { background: var(--color-control-hover); }
+  .theme-row button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 </style>

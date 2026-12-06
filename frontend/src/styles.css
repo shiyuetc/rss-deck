@@ -1,7 +1,9 @@
 :root {
   font-family: 'Segoe UI', sans-serif;
+  color-scheme: light;
   color: var(--color-text);
   background: var(--color-surface);
+  scrollbar-color: var(--color-scrollbar) transparent;
   font-synthesis: none;
   --color-surface: #f5f7fa;
   --color-text: #182232;
@@ -10,7 +12,10 @@
   --color-close-hover: #c42b1c;
   --color-close-pressed: #a92318;
   --color-on-danger: #fff;
+  --color-danger-text: var(--color-close-hover);
   --color-focus: #2563eb;
+  --color-panel-surface: var(--color-surface);
+  --color-scrollbar: var(--color-muted);
   --titlebar-height: 36px;
   --window-control-width: 46px;
   --color-nav-surface: #eef1f5;
@@ -29,6 +34,23 @@
   --radius-control: 6px;
   --motion-fast: 100ms;
   --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-surface: #141414;
+  --color-nav-surface: #1d1d1d;
+  --color-panel-surface: #262626;
+  --color-text: #f0f0f0;
+  --color-muted: #aaaaaa;
+  --color-control-hover: #303030;
+  --color-control-pressed: #404040;
+  --color-selected: #373737;
+  --color-selected-text: #f0f0f0;
+  --color-scrollbar: #797979;
+  --color-overlay: #0009;
+  --color-focus: #8ab4ff;
+  --color-danger-text: #ff9992;
 }
 
 * { box-sizing: border-box; }

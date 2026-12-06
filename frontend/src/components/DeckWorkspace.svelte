@@ -456,7 +456,6 @@
   main:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   main, .article-list {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-muted) transparent;
   }
   button, input { font: inherit; color: inherit; }
   button { border: 0; border-radius: var(--radius-control); background: transparent; padding: var(--space-1) var(--space-2); min-height: 32px; }
@@ -512,13 +511,13 @@
     min-width: 132px;
     border: 1px solid var(--color-control-pressed);
     border-radius: var(--radius-control);
-    background: var(--color-surface);
+    background: var(--color-panel-surface);
     color: var(--color-text);
     box-shadow: 0 4px 12px var(--color-overlay);
   }
   .deck-menu:popover-open { display: grid; }
   .deck-menu button { text-align: start; font-size: 13px; }
-  .deck-menu .delete-action { color: var(--color-close-hover); }
+  .deck-menu .delete-action { color: var(--color-danger-text); }
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
   .empty button { color: var(--color-text); background: var(--color-selected); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
@@ -530,7 +529,7 @@
   .article-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); color: var(--color-muted); font-size: 12px; }
   .article-list p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: 13px; margin: var(--space-1) 0 0; }
   .article-empty { padding: var(--space-2) var(--space-3) 0; margin: 0; color: var(--color-muted); font-size: 13px; }
-  dialog { width: 360px; max-width: calc(100vw - 2 * var(--space-3)); max-height: calc(100vh - 2 * var(--space-3)); padding: var(--space-4); border: 1px solid var(--color-control-pressed); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-surface); }
+  dialog { width: 360px; max-width: calc(100vw - 2 * var(--space-3)); max-height: calc(100vh - 2 * var(--space-3)); padding: var(--space-4); border: 1px solid var(--color-control-pressed); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-panel-surface); }
   dialog::backdrop { background: var(--color-overlay); }
   form { display: grid; gap: var(--space-2); }
   label, small { font-size: 12px; }
@@ -541,7 +540,7 @@
   .danger { background: var(--color-close-hover); color: var(--color-on-danger); }
   .danger:hover:enabled { background: var(--color-close-pressed); }
   .confirmation, .error { font-size: 13px; overflow-wrap: anywhere; margin: 0; }
-  .error { color: var(--color-close-hover); }
+  .error { color: var(--color-danger-text); }
   .feed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
   .feed-list { display: grid; gap: var(--space-1); padding: 0; list-style: none; }
   .feed-list, .feed-status { margin: var(--space-2) 0 0; font-size: 13px; overflow-wrap: anywhere; }
