@@ -36,6 +36,7 @@
   let articleDialog: HTMLDialogElement;
   let selectedArticle = $state<Article | null>(null);
   let articleLinkError = $state('');
+  let articleListLinkError = $state('');
   let input = $state<HTMLInputElement>();
   let opener: HTMLElement | null = null;
   let mounted = true;
@@ -48,6 +49,7 @@
   let canReorder = $derived(loaded && !busy && decks.length > 1);
 
   const message = (reason: unknown) => typeof reason === 'string' ? reason : '操作に失敗しました。もう一度お試しください。';
+  const isArticleUrl = (url: string | null) => url !== null && /^https?:\/\//i.test(url);
 
   async function load() {
     busy = true;
@@ -83,13 +85,16 @@
     if (mounted && !articleDialog.open) articleDialog.showModal();
   }
 
-  async function openOriginalArticle(event: MouseEvent, article: Article) {
+  async function openOriginalArticle(event: MouseEvent, article: Article, fromList = false) {
     event.preventDefault();
-    articleLinkError = '';
+    event.stopPropagation();
+    if (fromList) articleListLinkError = '';
+    else articleLinkError = '';
     try {
       await invoke('open_article_url', { url: article.url });
     } catch (reason) {
-      if (selectedArticle === article) articleLinkError = message(reason);
+      if (fromList) articleListLinkError = message(reason);
+      else if (selectedArticle === article) articleLinkError = message(reason);
     }
   }
 
@@ -366,6 +371,7 @@
 <section class="content" aria-label="デック管理" aria-busy={busy}>
   {#if refreshError}<div class="notice" role="alert">{refreshError}</div>{/if}
   {#if articleError}<div class="notice" role="alert">{articleError} <button onclick={load} disabled={busy}>再読み込み</button></div>{/if}
+  {#if articleListLinkError}<div class="notice" role="alert">{articleListLinkError}</div>{/if}
   {#if error}
     <div class="notice" role="alert">{error} <button onclick={load} disabled={busy}>再読み込み</button></div>
   {/if}
@@ -410,13 +416,19 @@
         {#if articles.get(deck.id)?.length}
           <ul class="article-list" aria-label={`${deck.name}の記事`}>
             {#each articles.get(deck.id) ?? [] as item (item.id)}
-              <li>
+              {@const title = item.title || '無題の記事'}
+              <li class="article-row">
                 <button type="button" class="article-trigger" aria-haspopup="dialog"
-                  aria-label={item.title || '無題の記事'} onclick={() => openArticle(item)}>
-                  {@render articleMeta(item)}
-                  <span class="article-title">{item.title || '無題の記事'}</span>
-                  {#if item.summary}<span class="article-preview">{item.summary}</span>{/if}
-                </button>
+                  aria-label={`${title}の詳細を開く`} onclick={() => openArticle(item)}></button>
+                {@render articleMeta(item)}
+                <h3 class="article-title">
+                  {#if isArticleUrl(item.url)}
+                    <a href={item.url} onclick={(event) => openOriginalArticle(event, item, true)}>{title}</a>
+                  {:else}
+                    {title}
+                  {/if}
+                </h3>
+                {#if item.summary}<p class="article-preview">{item.summary}</p>{/if}
               </li>
             {/each}
           </ul>
@@ -452,7 +464,7 @@
     </header>
     <h2 id="article-dialog-title">{selectedArticle.title || '無題の記事'}</h2>
     <p>{selectedArticle.summary || 'フィードに記事の概要がありません。'}</p>
-    {#if selectedArticle.url && /^https?:\/\//i.test(selectedArticle.url)}
+    {#if isArticleUrl(selectedArticle.url)}
       {@const article = selectedArticle}
       <footer class="article-dialog-footer">
         <a href={article.url} onclick={(event) => openOriginalArticle(event, article)}>
@@ -618,10 +630,15 @@
   .empty button { display: inline-flex; align-items: center; gap: var(--space-1); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
   .article-list { list-style: none; margin: 0; padding: 0 0 var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
-  .article-trigger { display: block; width: 100%; padding: var(--space-3); border-radius: 0; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+  .article-row { position: relative; padding: var(--space-3); line-height: 1.4; }
+  .article-row:hover { background: var(--color-control-hover); }
+  .article-trigger { position: absolute; inset: 0; min-height: 0; border-radius: 0; padding: 0; cursor: pointer; }
+  .article-trigger:hover:enabled { background: transparent; }
   .article-trigger:focus-visible { outline-offset: -2px; }
   .article-list li + li { border-top: 1px solid var(--color-control-pressed); }
-  .article-title { display: block; font-size: 14px; font-weight: 700; margin-top: var(--space-2); }
+  .article-title { font-size: 14px; font-weight: 700; margin: var(--space-2) 0 0; }
+  .article-title a { position: relative; color: inherit; text-decoration: none; }
+  .article-title a:is(:hover, :focus-visible) { text-decoration: underline; }
   .article-meta { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-muted); font-size: 12px; }
   .article-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .article-meta time { flex-shrink: 0; white-space: nowrap; }
