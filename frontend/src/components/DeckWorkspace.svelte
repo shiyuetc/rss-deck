@@ -489,8 +489,8 @@
   header {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
     border-bottom: 1px solid var(--color-control-pressed);
   }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
