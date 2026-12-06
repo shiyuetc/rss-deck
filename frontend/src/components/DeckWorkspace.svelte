@@ -10,6 +10,9 @@
   type Article = { deck_id: number; id: number; feed_title: string; title: string | null; summary: string | null; date: string | null };
   type RefreshResult = { status: 'saved' | 'unregistered' } | { status: 'failed'; message: string };
   const maxDeckNameLength = 20;
+  const articleDateTime = new Intl.DateTimeFormat('ja-JP', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
   let decks = $state<Deck[]>([]);
   let articles = $state(new Map<number, Article[]>());
   let refreshing = $state(false);
@@ -379,11 +382,16 @@
           <ul class="article-list" aria-label={`${deck.name}の記事`}>
             {#each articles.get(deck.id) ?? [] as item (item.id)}
               <li>
-                <h3>{item.title || '無題の記事'}</h3>
                 <div class="article-meta">
-                  <span>{item.feed_title}</span>
-                  {#if item.date}<time datetime={item.date}>{new Date(item.date).toLocaleDateString('ja-JP')}</time>{/if}
+                  <span class="article-source" title={item.feed_title}>{item.feed_title}</span>
+                  {#if item.date}
+                    {@const date = new Date(item.date)}
+                    {#if Number.isFinite(date.getTime())}
+                      <time datetime={item.date}>{articleDateTime.format(date)}</time>
+                    {/if}
+                  {/if}
                 </div>
+                <h3>{item.title || '無題の記事'}</h3>
                 {#if item.summary}<p>{item.summary}</p>{/if}
               </li>
             {/each}
@@ -531,11 +539,22 @@
   .empty button { color: var(--color-text); background: var(--color-selected); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
   .article-list { list-style: none; margin: 0; padding: 0 0 var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
-  .article-list li { padding: var(--space-2) var(--space-3); }
+  .article-list li { padding: var(--space-3); }
   .article-list li + li { border-top: 1px solid var(--color-control-pressed); }
-  .article-list h3 { font-size: 14px; margin: 0 0 var(--space-1); }
-  .article-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); color: var(--color-muted); font-size: 12px; }
-  .article-list p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: 13px; margin: var(--space-1) 0 0; }
+  .article-list h3 { font-size: 14px; margin: var(--space-2) 0 0; }
+  .article-meta { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-muted); font-size: 12px; }
+  .article-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .article-meta time { flex-shrink: 0; white-space: nowrap; }
+  .article-list p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    color: color-mix(in srgb, var(--color-muted) 80%, var(--color-text));
+    font-size: 13px;
+    margin: var(--space-1) 0 0;
+  }
   .article-empty { padding: var(--space-2) var(--space-3) 0; margin: 0; color: var(--color-muted); font-size: 13px; text-align: center; }
   dialog { width: 360px; max-width: calc(100vw - 2 * var(--space-3)); max-height: calc(100vh - 2 * var(--space-3)); padding: var(--space-4); border: 1px solid var(--color-control-pressed); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-panel-surface); }
   dialog::backdrop { background: var(--color-overlay); }
