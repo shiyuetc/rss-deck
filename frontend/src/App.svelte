@@ -41,6 +41,8 @@
   });
 </script>
 
+<svelte:window oncontextmenu={(event) => event.preventDefault()} />
+
 <div class="app-shell">
   <TitleBar />
   <div class="workspace">
