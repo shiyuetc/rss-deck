@@ -362,8 +362,8 @@
             </svg>
           </button>
           <div class="deck-menu" id={`deck-actions-${deck.id}`} popover="auto" role="group" aria-label={`${deck.name}の操作`}>
-            <button type="button" onclick={(event) => openDeckAction(event, 'rename', deck)}>名前変更</button>
             <button type="button" onclick={(event) => openDeckAction(event, 'feeds', deck)}>フィード管理</button>
+            <button type="button" onclick={(event) => openDeckAction(event, 'rename', deck)}>名前変更</button>
             <button type="button" class="delete-action" onclick={(event) => openDeckAction(event, 'delete', deck)}>削除</button>
           </div>
         </header>
