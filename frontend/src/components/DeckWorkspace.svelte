@@ -565,7 +565,8 @@
   .empty button { display: inline-flex; align-items: center; gap: var(--space-1); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
   .article-list { list-style: none; margin: 0; padding: 0 0 var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
-  .article-list li { padding: var(--space-3); }
+  .article-list li { padding: var(--space-3); cursor: pointer; }
+  .article-list li:hover { background: var(--color-control-hover); }
   .article-list li + li { border-top: 1px solid var(--color-control-pressed); }
   .article-list h3 { font-size: 14px; margin: var(--space-2) 0 0; }
   .article-meta { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-muted); font-size: 12px; }
