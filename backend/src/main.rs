@@ -32,6 +32,7 @@ fn main() -> ExitCode {
             rss_deck::feeds::add_deck_feed,
             rss_deck::feeds::remove_deck_feed,
             rss_deck::feeds::refresh::refresh_feeds,
+            rss_deck::articles::list_deck_articles,
         ])
         .setup(|app| {
             app.manage(rss_deck::feeds::refresh::RefreshState::default());

@@ -5,7 +5,13 @@
 
   type Deck = { id: number; name: string };
   type Feed = { id: number; url: string };
+  type Article = { deck_id: number; id: number; feed_title: string; title: string | null; summary: string | null; date: string | null };
+  type RefreshResult = { status: 'saved' | 'unregistered' } | { status: 'failed'; message: string };
   let decks = $state<Deck[]>([]);
+  let articles = $state(new Map<number, Article[]>());
+  let refreshing = $state(false);
+  let refreshNotice = $state('');
+  let articleError = $state('');
   let busy = $state(true);
   let loaded = $state(false);
   let error = $state('');
@@ -30,7 +36,11 @@
     error = '';
     try {
       const result = await invoke<Deck[]>('list_decks');
-      if (mounted) { decks = result; loaded = true; }
+      if (mounted) {
+        decks = result;
+        loaded = true;
+        await loadArticles();
+      }
     } catch (reason) {
       if (mounted) { error = message(reason); loaded = false; }
     } finally { if (mounted) busy = false; }
@@ -40,6 +50,51 @@
     void load();
     return () => { mounted = false; };
   });
+
+  function summaryText(html: string | null) {
+    if (!html) return null;
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return template.content.textContent?.replace(/\s+/g, ' ').trim() || null;
+  }
+
+  async function loadArticles() {
+    articleError = '';
+    try {
+      const rows = await invoke<Article[]>('list_deck_articles');
+      const byDeck = new Map<number, Article[]>();
+      for (const row of rows) {
+        row.summary = summaryText(row.summary);
+        const items = byDeck.get(row.deck_id);
+        if (items) items.push(row);
+        else byDeck.set(row.deck_id, [row]);
+      }
+      if (mounted) articles = byDeck;
+    } catch (reason) {
+      if (mounted) articleError = message(reason);
+    }
+  }
+
+  async function refreshArticles() {
+    if (busy || !loaded) return;
+    busy = true;
+    refreshing = true;
+    refreshNotice = '';
+    try {
+      const results = await invoke<RefreshResult[]>('refresh_feeds');
+      const failures = results.filter(result => result.status === 'failed');
+      const saved = results.filter(result => result.status === 'saved').length;
+      const errors = [...new Set(failures.map(result => result.message))];
+      refreshNotice = results.length === 0 ? '登録済みのフィードはありません。'
+        : `${saved}件のフィードを更新しました。${failures.length ? ` ${failures.length}件失敗。${errors.join(' ')}` : ''}`;
+      await loadArticles();
+    } catch (reason) {
+      refreshNotice = message(reason);
+    } finally {
+      refreshing = false;
+      busy = false;
+    }
+  }
 
   function focusList() { deckList?.focus(); }
 
@@ -94,6 +149,7 @@
         feeds = [...feeds, feed].sort((a, b) => a.id - b.id);
       }
       feedUrl = '';
+      await loadArticles();
     } catch (reason) {
       dialogError = message(reason);
     } finally {
@@ -110,6 +166,7 @@
     try {
       await invoke('remove_deck_feed', { deckId: target.id, feedId });
       feeds = feeds.filter(feed => feed.id !== feedId);
+      await loadArticles();
     } catch (reason) {
       dialogError = message(reason);
     } finally {
@@ -164,6 +221,13 @@
 
 <Navigation onadd={() => void open('create')} onlist={focusList} busy={busy || !loaded} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
+  {#if loaded && decks.length > 0}
+    <div class="refresh-bar">
+      <button class="primary" disabled={busy} onclick={refreshArticles}>{refreshing ? '更新中…' : 'フィードを更新'}</button>
+      {#if refreshNotice}<span role="status">{refreshNotice}</span>{/if}
+    </div>
+  {/if}
+  {#if articleError}<div class="notice" role="alert">{articleError} <button onclick={load} disabled={busy}>再読み込み</button></div>{/if}
   {#if error}
     <div class="notice" role="alert">{error} <button onclick={load} disabled={busy}>再読み込み</button></div>
   {/if}
@@ -185,6 +249,22 @@
             <button disabled={busy || !loaded} aria-label={`${deck.name}を削除`} onclick={() => open('delete', deck)}>削除</button>
           </div>
         </header>
+        {#if articles.get(deck.id)?.length}
+          <ul class="article-list" aria-label={`${deck.name}の記事`}>
+            {#each articles.get(deck.id) ?? [] as item (item.id)}
+              <li>
+                <h3>{item.title || '無題の記事'}</h3>
+                <div class="article-meta">
+                  <span>{item.feed_title}</span>
+                  {#if item.date}<time datetime={item.date}>{new Date(item.date).toLocaleDateString('ja-JP')}</time>{/if}
+                </div>
+                {#if item.summary}<p>{item.summary}</p>{/if}
+              </li>
+            {/each}
+          </ul>
+        {:else if loaded && !articleError}
+          <p class="article-empty">表示できる記事がありません</p>
+        {/if}
       </section>
     {/each}
   </main>
@@ -270,6 +350,13 @@
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
   .empty button { color: var(--color-text); background: var(--color-selected); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
+  .refresh-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) var(--space-3) 0; font-size: 13px; }
+  .article-list { list-style: none; margin: 0; padding: 0 var(--space-3) var(--space-3); overflow-wrap: anywhere; }
+  .article-list li { border-top: 1px solid var(--color-control-pressed); padding: var(--space-2) 0; }
+  .article-list h3 { font-size: 14px; margin: 0 0 var(--space-1); }
+  .article-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); color: var(--color-muted); font-size: 12px; }
+  .article-list p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: 13px; margin: var(--space-1) 0 0; }
+  .article-empty { padding: 0 var(--space-3); margin: 0; color: var(--color-muted); font-size: 13px; }
   dialog { width: 360px; max-width: calc(100vw - 2 * var(--space-3)); max-height: calc(100vh - 2 * var(--space-3)); padding: var(--space-4); border: 1px solid var(--color-control-pressed); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-surface); }
   dialog::backdrop { background: var(--color-overlay); }
   form { display: grid; gap: var(--space-2); }

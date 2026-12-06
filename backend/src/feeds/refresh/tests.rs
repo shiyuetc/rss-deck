@@ -73,6 +73,7 @@ fn refreshes_shared_feed_once_and_preserves_articles_after_a_failed_refresh() {
             matches!(result.as_slice(), [RefreshResult::Failed { message, .. }]
             if message == &RefreshError::Parse.to_string())
         );
+        assert_eq!(crate::articles::list(&db).await.unwrap().len(), 6);
 
         db.with_connection(|connection| {
             let (title, last_fetched): (String, String) =
