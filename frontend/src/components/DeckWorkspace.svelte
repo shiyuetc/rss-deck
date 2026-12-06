@@ -458,7 +458,7 @@
   .content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   main {
     flex: 1;
-    padding: var(--space-3);
+    padding: var(--space-2);
     display: flex;
     align-items: stretch;
     gap: var(--space-1);
