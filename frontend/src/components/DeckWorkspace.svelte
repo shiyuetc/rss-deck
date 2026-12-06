@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Plus from '@lucide/svelte/icons/plus';
   import { invoke } from '@tauri-apps/api/core';
   import Navigation from './Navigation.svelte';
 
@@ -353,7 +354,13 @@
     {#if !loaded && busy}
       <p class="empty" role="status">読み込み中…</p>
     {:else if loaded && decks.length === 0}
-      <div class="empty"><p>デックがありません</p><button onclick={() => open('create')} disabled={busy}>デックを追加</button></div>
+      <div class="empty">
+        <p>デックがありません</p>
+        <button type="button" class="primary" onclick={() => open('create')} disabled={busy}>
+          <Plus size={14} aria-hidden="true" />
+          デックを追加
+        </button>
+      </div>
     {/if}
     {#each decks as deck, index (deck.id)}
       <section class="deck" aria-label={deck.name} class:dragged={draggedIndex === index}
@@ -475,7 +482,16 @@
     scrollbar-width: thin;
   }
   button, input { font: inherit; color: inherit; }
-  button { border: 0; border-radius: var(--radius-control); background: transparent; padding: var(--space-1) var(--space-2); min-height: 32px; }
+  button {
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    padding: var(--space-1) var(--space-2);
+    min-height: 32px;
+    font-size: 13px;
+    line-height: 1.4;
+    transition: background-color var(--motion-fast) var(--motion-easing);
+  }
   button:where(:not(.deck-handle)):hover:enabled { background: var(--color-control-hover); }
   button:where(:not(.deck-handle)):active:enabled { background: var(--color-control-pressed); }
   button:disabled { color: var(--color-muted); opacity: 0.55; }
@@ -543,11 +559,10 @@
     min-height: var(--menu-item-height);
     padding-block: 0;
     text-align: start;
-    font-size: 13px;
   }
   .deck-menu .delete-action { color: var(--color-danger-text); }
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
-  .empty button { color: var(--color-text); background: var(--color-selected); }
+  .empty button { display: inline-flex; align-items: center; gap: var(--space-1); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
   .article-list { list-style: none; margin: 0; padding: 0 0 var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
   .article-list li { padding: var(--space-3); }
@@ -574,7 +589,15 @@
   small { color: var(--color-muted); }
   input { width: 100%; min-width: 0; padding: var(--space-2); border: 1px solid var(--color-muted); border-radius: var(--radius-control); background: var(--color-surface); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
-  .primary { background: var(--color-selected); }
+  :is(.dialog-actions, .feed-row, .empty) button { padding-inline: var(--space-3); font-weight: 600; }
+  .primary {
+    background: var(--color-primary);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%);
+  }
+  .primary:enabled { color: var(--color-on-primary); }
+  .primary:hover:enabled { background: var(--color-primary-hover); }
+  .primary:active:enabled { background: var(--color-primary-pressed); }
+  .primary:disabled { background: var(--color-selected); box-shadow: none; }
   .danger { background: var(--color-close-hover); color: var(--color-on-danger); }
   .danger:hover:enabled { background: var(--color-close-pressed); }
   .confirmation, .error { font-size: 13px; overflow-wrap: anywhere; margin: 0; }

@@ -40,6 +40,10 @@
   --color-overlay: #0004;
 
   --color-focus: #2563eb;
+  --color-primary: #2459bf;
+  --color-primary-hover: #1e4da8;
+  --color-primary-pressed: #193f8b;
+  --color-on-primary: #ffffff;
   --color-close-hover: #c42b1c;
   --color-close-pressed: #a92318;
   --color-on-danger: #ffffff;
@@ -65,6 +69,10 @@
   --color-overlay: #0009;
   
   --color-focus: #8ab4ff;
+  --color-primary: #315fae;
+  --color-primary-hover: #3769bc;
+  --color-primary-pressed: #284f94;
+  --color-on-primary: #f5f8ff;
   --color-close-hover: #c42b1c;
   --color-close-pressed: #a92318;
   --color-on-danger: #fff;
