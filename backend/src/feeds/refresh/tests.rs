@@ -72,10 +72,10 @@ fn refreshes_shared_feed_once_and_preserves_articles_after_a_failed_refresh() {
             .build()
             .unwrap();
         for _ in 0..2 {
-            let result = refresh_registered(&client, &db).await.unwrap();
+            let result = refresh_registered(&client, &db, |_, _| {}).await.unwrap();
             assert!(matches!(result.as_slice(), [RefreshResult::Saved { .. }]));
         }
-        let result = refresh_registered(&client, &db).await.unwrap();
+        let result = refresh_registered(&client, &db, |_, _| {}).await.unwrap();
         assert!(
             matches!(result.as_slice(), [RefreshResult::Failed { message, .. }]
             if message == &RefreshError::Parse.to_string())
@@ -144,7 +144,11 @@ fn shares_site_icon_failures_and_retries_without_losing_articles() {
         let client = Client::builder().no_proxy().timeout(Duration::from_secs(3)).build().unwrap();
 
         for _ in 0..2 {
-            let result = refresh_registered(&client, &db).await.unwrap();
+            let mut progress = Vec::new();
+            let result = refresh_registered(&client, &db, |completed, total| {
+                progress.push((completed, total));
+            }).await.unwrap();
+            assert_eq!(progress, [(0, 2), (1, 2)]);
             assert!(matches!(result.as_slice(), [RefreshResult::Saved { .. }, RefreshResult::Saved { .. }]));
             let list = crate::articles::list(&db).await.unwrap();
             assert_eq!(list.articles.len(), 2);
@@ -154,7 +158,7 @@ fn shares_site_icon_failures_and_retries_without_losing_articles() {
             assert_eq!(connection.execute("UPDATE site_icons SET checked_at = unixepoch() - 86400", [])?, 1);
             Ok(())
         }).await.unwrap();
-        let result = refresh_registered(&client, &db).await.unwrap();
+        let result = refresh_registered(&client, &db, |_, _| {}).await.unwrap();
         assert!(matches!(result.as_slice(), [RefreshResult::Saved { .. }, RefreshResult::Saved { .. }]));
         let list = crate::articles::list(&db).await.unwrap();
         assert_eq!(list.articles.len(), 2);
@@ -191,7 +195,7 @@ fn reuses_http_validators_and_keeps_articles_on_not_modified() {
         let client = Client::builder().no_proxy().timeout(Duration::from_secs(3)).build().unwrap();
 
         for title in ["Original", "Original", "Edited", "Original"] {
-            let results = refresh_registered(&client, &db).await.unwrap();
+            let results = refresh_registered(&client, &db, |_, _| {}).await.unwrap();
             assert!(matches!(results.as_slice(), [RefreshResult::Saved { .. }]));
             db.with_connection(move |connection| {
                 let titles = connection.prepare("SELECT title FROM articles")?

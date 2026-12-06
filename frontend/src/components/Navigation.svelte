@@ -71,7 +71,7 @@
     <span class="icon"><Plus size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
   </button>
   <button type="button" class="item" aria-label={refreshLabel} title={refreshLabel}
-    aria-busy={refreshing} onclick={onrefresh} disabled={busy || !canRefresh}>
+    aria-busy={refreshing} onclick={onrefresh} disabled={busy || refreshing || !canRefresh}>
     <span class="icon"><RotateCw size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
   </button>
   <button type="button" class="item settings" aria-label="設定" title="設定" popovertarget="app-settings">

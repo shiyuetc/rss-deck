@@ -48,6 +48,7 @@
   --color-close-pressed: #a92318;
   --color-on-danger: #ffffff;
   --color-danger-text: var(--color-close-hover);
+  --color-success-text: #167347;
 }
 
 :root[data-theme='dark'] {
@@ -77,6 +78,7 @@
   --color-close-pressed: #a92318;
   --color-on-danger: #fff;
   --color-danger-text: #ff9992;
+  --color-success-text: #69cf91;
 }
 
 * { box-sizing: border-box; }

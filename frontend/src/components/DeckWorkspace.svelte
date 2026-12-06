@@ -9,6 +9,7 @@
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import Navigation from './Navigation.svelte';
 
+  let { refreshing }: { refreshing: boolean } = $props();
   type Deck = { id: number; name: string };
   type Feed = { id: number; url: string };
   type Article = { deck_id: number; id: number; feed_id: number; feed_title: string; title: string | null; summary: string | null; date: string | null; url: string | null };
@@ -22,7 +23,6 @@
   let articles = $state(new Map<number, Article[]>());
   let feedIcons = $state<Record<number, string>>({});
   let brokenFeedIcons = $state<Record<number, string>>({});
-  let refreshing = $state(false);
   let refreshError = $state('');
   let articleError = $state('');
   let busy = $state(true);
@@ -151,9 +151,8 @@
   }
 
   async function refreshArticles() {
-    if (busy || !loaded || decks.length === 0) return;
+    if (busy || refreshing || !loaded || decks.length === 0) return;
     busy = true;
-    refreshing = true;
     refreshError = '';
     try {
       const results = await invoke<RefreshResult[]>('refresh_feeds');
@@ -161,7 +160,6 @@
     } catch (reason) {
       refreshError = message(reason);
     } finally {
-      refreshing = false;
       busy = false;
     }
   }

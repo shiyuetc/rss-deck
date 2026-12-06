@@ -6,8 +6,15 @@ use tauri::Manager;
 
 async fn initialize(app: &tauri::AppHandle) -> Result<(), Box<dyn Error + Send + Sync>> {
     let database = Database::open(app.path().app_data_dir()?).await?;
+    let last_updated_at = database.with_connection(|connection| {
+        Ok(connection.query_row(
+            "SELECT CAST(unixepoch(MAX(last_fetched_at), 'subsec') * 1000 AS INTEGER) FROM feeds",
+            [],
+            |row| row.get(0),
+        )?)
+    }).await?;
     app.manage(database);
-    app.manage(rss_deck::feeds::refresh::RefreshState::new()?);
+    app.manage(rss_deck::feeds::refresh::RefreshState::new(last_updated_at)?);
     // Create the webview only after state is ready for its first IPC request.
     let config = app
         .config()
@@ -34,6 +41,7 @@ fn main() -> ExitCode {
             rss_deck::feeds::add_deck_feed,
             rss_deck::feeds::remove_deck_feed,
             rss_deck::feeds::refresh::refresh_feeds,
+            rss_deck::feeds::refresh::get_refresh_status,
             rss_deck::articles::list_deck_articles,
             rss_deck::articles::open_article_url,
         ])

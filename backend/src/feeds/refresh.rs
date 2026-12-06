@@ -5,7 +5,7 @@ use reqwest::{header, redirect, Client, Response, StatusCode};
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::{fmt::Write, time::Duration};
+use std::{fmt::Write, sync::Mutex as StateMutex, time::{Duration, SystemTime}};
 use tauri::{
     async_runtime::{spawn_blocking, Mutex},
     AppHandle, Emitter, Manager, State, Url,
@@ -19,10 +19,22 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(5 * 60);
 pub struct RefreshState {
     client: Client,
     running: Mutex<()>,
+    status: StateMutex<RefreshStatus>,
+}
+
+#[derive(Clone, Default, PartialEq, Serialize)]
+pub struct RefreshStatus {
+    refreshing: bool,
+    completed: usize,
+    total: usize,
+    failed: usize,
+    error: bool,
+    last_updated_at: Option<i64>,
+    next_update_at: Option<i64>,
 }
 
 impl RefreshState {
-    pub fn new() -> Result<Self, reqwest::Error> {
+    pub fn new(last_updated_at: Option<i64>) -> Result<Self, reqwest::Error> {
         let client = Client::builder()
             .user_agent(concat!("RSS-Deck/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(5))
@@ -30,7 +42,22 @@ impl RefreshState {
             .redirect(redirect::Policy::limited(5))
             .referer(false)
             .build()?;
-        Ok(Self { client, running: Mutex::new(()) })
+        Ok(Self {
+            client,
+            running: Mutex::new(()),
+            status: StateMutex::new(RefreshStatus { last_updated_at, ..Default::default() }),
+        })
+    }
+
+    fn update_status(&self, app: &AppHandle, update: impl FnOnce(&mut RefreshStatus)) {
+        let mut status = self.status.lock().unwrap_or_else(|error| error.into_inner());
+        let previous = status.clone();
+        update(&mut status);
+        if *status != previous {
+            if let Err(error) = app.emit("feed-refresh-status", status.clone()) {
+                eprintln!("Failed to notify the window of feed refresh status: {error}");
+            }
+        }
     }
 }
 
@@ -462,6 +489,7 @@ async fn refresh_one(
 async fn refresh_registered(
     client: &Client,
     db: &Database,
+    mut progress: impl FnMut(usize, usize),
 ) -> Result<Vec<RefreshResult>, DatabaseError> {
     let feeds = db
         .with_connection(|connection| {
@@ -482,7 +510,11 @@ async fn refresh_registered(
         })
         .await?;
 
-    let mut results = Vec::with_capacity(feeds.len());
+    let total = feeds.len();
+    let mut results = Vec::with_capacity(total);
+    if total > 0 {
+        progress(0, total);
+    }
     // Bound concurrency and continue refreshing other feeds when one fails.
     for feed in feeds {
         let feed_id = feed.id;
@@ -499,8 +531,57 @@ async fn refresh_registered(
                 }
             }
         });
+        if results.len() < total {
+            progress(results.len(), total);
+        }
     }
     Ok(results)
+}
+
+fn unix_millis(time: SystemTime) -> i64 {
+    time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as i64
+}
+
+async fn run_refresh(
+    app: &AppHandle,
+    state: &RefreshState,
+    db: &Database,
+    next_update_at: Option<i64>,
+) -> Result<Vec<RefreshResult>, String> {
+    let Ok(_refresh) = state.running.try_lock() else {
+        if let Some(next_update_at) = next_update_at {
+            state.update_status(app, |status| status.next_update_at = Some(next_update_at));
+            return Ok(Vec::new());
+        }
+        return Err("フィードを更新中です。".into());
+    };
+
+    let results = refresh_registered(&state.client, db, |completed, total| {
+        state.update_status(app, |status| {
+            status.refreshing = true;
+            status.completed = completed;
+            status.total = total;
+            status.next_update_at = next_update_at.or(status.next_update_at);
+        });
+    }).await;
+
+    state.update_status(app, |status| {
+        status.refreshing = false;
+        status.next_update_at = next_update_at.or(status.next_update_at);
+        status.error = results.is_err();
+        if let Ok(results) = &results {
+            status.failed = results.iter().filter(|result| matches!(result, RefreshResult::Failed { .. })).count();
+            if results.iter().any(|result| matches!(result, RefreshResult::Saved { .. })) {
+                status.last_updated_at = Some(unix_millis(SystemTime::now()));
+            }
+        }
+    });
+    results.map_err(super::public_error)
+}
+
+#[tauri::command]
+pub async fn get_refresh_status(state: State<'_, RefreshState>) -> Result<RefreshStatus, String> {
+    Ok(state.status.lock().unwrap_or_else(|error| error.into_inner()).clone())
 }
 
 pub async fn run_automatic_refresh(app: AppHandle) {
@@ -509,30 +590,31 @@ pub async fn run_automatic_refresh(app: AppHandle) {
     let mut timer = tokio::time::interval(REFRESH_INTERVAL);
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
-        timer.tick().await;
-        if let Ok(_refresh) = state.running.try_lock() {
-            match refresh_registered(&state.client, &db).await {
-                Ok(results) if !results.is_empty() => {
-                    if let Err(error) = app.emit("feeds-refreshed", results) {
-                        eprintln!("Failed to notify the window of automatic refresh: {error}");
-                    }
+        let scheduled = timer.tick().await;
+        let now = tokio::time::Instant::now();
+        let overdue = now.saturating_duration_since(scheduled);
+        let interval_ms = REFRESH_INTERVAL.as_millis() as u64;
+        let remaining = Duration::from_millis(interval_ms - overdue.as_millis() as u64 % interval_ms);
+        let next_update_at = unix_millis(SystemTime::now() + remaining);
+        match run_refresh(&app, &state, &db, Some(next_update_at)).await {
+            Ok(results) if !results.is_empty() => {
+                if let Err(error) = app.emit("feeds-refreshed", results) {
+                    eprintln!("Failed to notify the window of automatic refresh: {error}");
                 }
-                Ok(_) => {}
-                Err(error) => eprintln!("Automatic feed refresh failed: {error}"),
             }
+            Ok(_) => {}
+            Err(error) => eprintln!("Automatic feed refresh failed: {error}"),
         }
     }
 }
 
 #[tauri::command]
 pub async fn refresh_feeds(
+    app: AppHandle,
     db: State<'_, Database>,
     state: State<'_, RefreshState>,
 ) -> Result<Vec<RefreshResult>, String> {
-    let _refresh = state.running.try_lock().map_err(|_| "フィードを更新中です。")?;
-    refresh_registered(&state.client, &db)
-        .await
-        .map_err(super::public_error)
+    run_refresh(&app, &state, &db, None).await
 }
 
 #[cfg(test)]
