@@ -2,13 +2,14 @@
   import { onMount, tick } from 'svelte';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
   import Plus from '@lucide/svelte/icons/plus';
   import { invoke } from '@tauri-apps/api/core';
   import Navigation from './Navigation.svelte';
 
   type Deck = { id: number; name: string };
   type Feed = { id: number; url: string };
-  type Article = { deck_id: number; id: number; feed_title: string; title: string | null; summary: string | null; date: string | null };
+  type Article = { deck_id: number; id: number; feed_title: string; title: string | null; summary: string | null; date: string | null; url: string | null };
   type RefreshResult = { status: 'saved' | 'unregistered' } | { status: 'failed'; message: string };
   const maxDeckNameLength = 20;
   const articleDateTime = new Intl.DateTimeFormat('ja-JP', {
@@ -32,6 +33,9 @@
   let feedInput = $state<HTMLInputElement>();
   let deckList: HTMLElement;
   let dialog: HTMLDialogElement;
+  let articleDialog: HTMLDialogElement;
+  let selectedArticle = $state<Article | null>(null);
+  let articleLinkError = $state('');
   let input = $state<HTMLInputElement>();
   let opener: HTMLElement | null = null;
   let mounted = true;
@@ -70,6 +74,23 @@
     const template = document.createElement('template');
     template.innerHTML = html;
     return template.content.textContent?.replace(/\s+/g, ' ').trim() || null;
+  }
+
+  async function openArticle(article: Article) {
+    selectedArticle = article;
+    articleLinkError = '';
+    await tick();
+    if (mounted && !articleDialog.open) articleDialog.showModal();
+  }
+
+  async function openOriginalArticle(event: MouseEvent, article: Article) {
+    event.preventDefault();
+    articleLinkError = '';
+    try {
+      await invoke('open_article_url', { url: article.url });
+    } catch (reason) {
+      if (selectedArticle === article) articleLinkError = message(reason);
+    }
   }
 
   async function loadArticles() {
@@ -390,17 +411,12 @@
           <ul class="article-list" aria-label={`${deck.name}の記事`}>
             {#each articles.get(deck.id) ?? [] as item (item.id)}
               <li>
-                <div class="article-meta">
-                  <span class="article-source" title={item.feed_title}>{item.feed_title}</span>
-                  {#if item.date}
-                    {@const date = new Date(item.date)}
-                    {#if Number.isFinite(date.getTime())}
-                      <time datetime={item.date}>{articleDateTime.format(date)}</time>
-                    {/if}
-                  {/if}
-                </div>
-                <h3>{item.title || '無題の記事'}</h3>
-                {#if item.summary}<p>{item.summary}</p>{/if}
+                <button type="button" class="article-trigger" aria-haspopup="dialog"
+                  aria-label={item.title || '無題の記事'} onclick={() => openArticle(item)}>
+                  {@render articleMeta(item)}
+                  <span class="article-title">{item.title || '無題の記事'}</span>
+                  {#if item.summary}<span class="article-preview">{item.summary}</span>{/if}
+                </button>
               </li>
             {/each}
           </ul>
@@ -411,6 +427,43 @@
     {/each}
   </main>
 </section>
+
+{#snippet articleMeta(item: Article)}
+  <span class="article-meta">
+    <span class="article-source" title={item.feed_title}>{item.feed_title}</span>
+    {#if item.date}
+      {@const date = new Date(item.date)}
+      {#if Number.isFinite(date.getTime())}
+        <time datetime={item.date}>{articleDateTime.format(date)}</time>
+      {/if}
+    {/if}
+  </span>
+{/snippet}
+
+<dialog class="article-dialog" bind:this={articleDialog} aria-labelledby="article-dialog-title">
+  {#if selectedArticle}
+    <header class="article-dialog-header">
+      {@render articleMeta(selectedArticle)}
+      <form method="dialog">
+        <button type="submit" aria-label="閉じる" title="閉じる">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m1.5 1.5 9 9m0-9-9 9" /></svg>
+        </button>
+      </form>
+    </header>
+    <h2 id="article-dialog-title">{selectedArticle.title || '無題の記事'}</h2>
+    <p>{selectedArticle.summary || 'フィードに記事の概要がありません。'}</p>
+    {#if selectedArticle.url && /^https?:\/\//i.test(selectedArticle.url)}
+      {@const article = selectedArticle}
+      <footer class="article-dialog-footer">
+        <a href={article.url} onclick={(event) => openOriginalArticle(event, article)}>
+          元記事を開く
+          <ExternalLink size={14} aria-hidden="true" />
+        </a>
+        {#if articleLinkError}<p class="error" role="alert">{articleLinkError}</p>{/if}
+      </footer>
+    {/if}
+  {/if}
+</dialog>
 
 <dialog bind:this={dialog} aria-labelledby="deck-dialog-title" onclose={restoreFocus} oncancel={(event) => { if (busy) event.preventDefault(); }}>
   {#if mode === 'feeds'}
@@ -507,7 +560,7 @@
     background: var(--color-nav-surface);
     overflow: hidden;
   }
-  header {
+  .deck > header {
     display: flex;
     align-items: center;
     gap: var(--space-1);
@@ -515,7 +568,7 @@
     border-bottom: 1px solid var(--color-control-pressed);
   }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
-  header h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck > header h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .deck-handle { display: grid; place-items: center; flex: 0 0 24px; padding: 0; color: var(--color-muted); }
   .deck-handle.reorderable { cursor: grab; user-select: none; touch-action: none; }
   .deck.dragged .deck-handle { cursor: grabbing; }
@@ -565,14 +618,14 @@
   .empty button { display: inline-flex; align-items: center; gap: var(--space-1); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
   .article-list { list-style: none; margin: 0; padding: 0 0 var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
-  .article-list li { padding: var(--space-3); cursor: pointer; }
-  .article-list li:hover { background: var(--color-control-hover); }
+  .article-trigger { display: block; width: 100%; padding: var(--space-3); border-radius: 0; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+  .article-trigger:focus-visible { outline-offset: -2px; }
   .article-list li + li { border-top: 1px solid var(--color-control-pressed); }
-  .article-list h3 { font-size: 14px; margin: var(--space-2) 0 0; }
+  .article-title { display: block; font-size: 14px; font-weight: 700; margin-top: var(--space-2); }
   .article-meta { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-muted); font-size: 12px; }
   .article-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .article-meta time { flex-shrink: 0; white-space: nowrap; }
-  .article-list p {
+  .article-preview {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
@@ -585,6 +638,32 @@
   .article-empty { padding: var(--space-2) var(--space-3) 0; margin: 0; color: var(--color-muted); font-size: 13px; text-align: center; }
   dialog { width: 360px; max-width: calc(100vw - 2 * var(--space-3)); max-height: calc(100vh - 2 * var(--space-3)); padding: var(--space-4); border: 1px solid var(--color-control-pressed); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-panel-surface); }
   dialog::backdrop { background: var(--color-overlay); }
+  .article-dialog { width: 640px; overflow-wrap: anywhere; }
+  .article-dialog-header { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+  .article-dialog h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; }
+  .article-dialog-header button { display: grid; place-items: center; width: 32px; padding: 0; }
+  .article-dialog-header svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
+  .article-dialog .article-meta { flex: 1; min-width: 0; padding-block: var(--space-1); }
+  .article-dialog .article-source { white-space: normal; }
+  .article-dialog > p {
+    margin: var(--space-4) 0 0;
+    color: color-mix(in srgb, var(--color-text) 55%, var(--color-muted));
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .article-dialog-footer {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-control-pressed);
+    text-align: end;
+  }
+  .article-dialog-footer a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: color-mix(in srgb, var(--color-text) 55%, var(--color-muted));
+    font-size: 14px;
+  }
   form { display: grid; gap: var(--space-2); }
   label, small { font-size: 12px; }
   small { color: var(--color-muted); }

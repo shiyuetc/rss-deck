@@ -10,6 +10,7 @@ pub struct DeckArticle {
     title: Option<String>,
     summary: Option<String>,
     date: Option<String>,
+    url: Option<String>,
 }
 
 pub(crate) async fn list(db: &Database) -> Result<Vec<DeckArticle>, DatabaseError> {
@@ -18,6 +19,7 @@ pub(crate) async fn list(db: &Database) -> Result<Vec<DeckArticle>, DatabaseErro
             "WITH ranked AS (
                  SELECT deck_feeds.deck_id, articles.id, COALESCE(feeds.title, feeds.url) AS feed_title,
                         articles.title, articles.summary, COALESCE(articles.published_at, articles.updated_at) AS date,
+                        articles.url,
                         ROW_NUMBER() OVER (
                             PARTITION BY deck_feeds.deck_id ORDER BY
                             julianday(COALESCE(articles.published_at, articles.updated_at)) DESC, articles.id DESC
@@ -26,7 +28,7 @@ pub(crate) async fn list(db: &Database) -> Result<Vec<DeckArticle>, DatabaseErro
                  JOIN feeds ON feeds.id = deck_feeds.feed_id
                  JOIN articles ON articles.feed_id = feeds.id
              )
-             SELECT deck_id, id, feed_title, title, summary, date
+             SELECT deck_id, id, feed_title, title, summary, date, url
              FROM ranked WHERE position <= 50 ORDER BY deck_id, position",
         )?;
         let rows = statement.query_map([], |row| {
@@ -37,11 +39,21 @@ pub(crate) async fn list(db: &Database) -> Result<Vec<DeckArticle>, DatabaseErro
                 title: row.get(3)?,
                 summary: row.get(4)?,
                 date: row.get(5)?,
+                url: row.get(6)?,
             })
         })?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     })
     .await
+}
+
+#[tauri::command]
+pub async fn open_article_url(url: String) -> Result<(), String> {
+    let url = tauri::Url::parse(&url)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https") && url.host().is_some())
+        .ok_or_else(|| "元記事のURLが無効です。".to_owned())?;
+    open::that_detached(url.as_str()).map_err(|_| "元記事を開けませんでした。".into())
 }
 
 #[tauri::command]
