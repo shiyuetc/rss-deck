@@ -2,9 +2,8 @@
   import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import Navigation from './Navigation.svelte';
-  import MainContent from './MainContent.svelte';
 
-  type Deck = { id: number; name: string; sort_order: number; created_at: string; updated_at: string };
+  type Deck = { id: number; name: string };
   let decks = $state<Deck[]>([]);
   let busy = $state(true);
   let loaded = $state(false);
@@ -13,6 +12,7 @@
   let mode = $state<'create' | 'rename' | 'delete'>('create');
   let target = $state<Deck | null>(null);
   let name = $state('');
+  let deckList: HTMLElement;
   let dialog: HTMLDialogElement;
   let input = $state<HTMLInputElement>();
   let opener: HTMLElement | null = null;
@@ -36,7 +36,7 @@
     return () => { mounted = false; };
   });
 
-  function focusList() { document.getElementById('main-content')?.focus(); }
+  function focusList() { deckList?.focus(); }
 
   async function open(nextMode: typeof mode, deck: Deck | null = null) {
     if (busy || !loaded) return;
@@ -103,7 +103,7 @@
   {#if error}
     <div class="notice" role="alert">{error} <button onclick={load} disabled={busy}>再読み込み</button></div>
   {/if}
-  <MainContent>
+  <main bind:this={deckList} aria-label="デック一覧" tabindex="-1">
     {#if !loaded && busy}
       <p class="empty" role="status">読み込み中…</p>
     {:else if loaded && decks.length === 0}
@@ -122,7 +122,7 @@
         </header>
       </section>
     {/each}
-  </MainContent>
+  </main>
 </section>
 
 <dialog bind:this={dialog} aria-labelledby="deck-dialog-title" onclose={restoreFocus} oncancel={(event) => { if (busy) event.preventDefault(); }}>
@@ -145,7 +145,20 @@
 
 <style>
   .content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .content :global(main) { flex: 1; padding: var(--space-3); }
+  main {
+    flex: 1;
+    padding: var(--space-3);
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-3);
+    min-width: 0;
+    min-height: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: var(--color-surface);
+  }
+  main > :is(.empty, .deck) { flex-shrink: 0; }
+  main:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   button, input { font: inherit; color: inherit; }
   button { border: 0; border-radius: var(--radius-control); background: transparent; padding: var(--space-1) var(--space-2); min-height: 32px; }
   button:hover:enabled { background: var(--color-control-hover); }

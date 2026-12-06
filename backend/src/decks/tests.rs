@@ -1,6 +1,18 @@
 use super::*;
 use tauri::async_runtime::block_on;
 
+async fn stored_fields(db: &Database, id: i64) -> (i64, String, String) {
+    db.with_connection(move |connection| {
+        Ok(connection.query_row(
+            "SELECT sort_order, created_at, updated_at FROM decks WHERE id = ?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?)
+    })
+    .await
+    .unwrap()
+}
+
 #[test]
 fn crud_order_and_persistence() {
     let directory = tempfile::tempdir().unwrap();
@@ -12,8 +24,9 @@ fn crud_order_and_persistence() {
         let decks = list(&db).await.unwrap();
         let (first, second) = (decks[0].id, decks[1].id);
         assert_eq!(decks[0].name, "ニュース");
-        assert_eq!((decks[0].sort_order, decks[1].sort_order), (0, 1));
-        assert!(decks[0].created_at.ends_with('Z'));
+        let (first_order, created_at, _) = stored_fields(&db, first).await;
+        assert_eq!((first_order, stored_fields(&db, second).await.0), (0, 1));
+        assert!(created_at.ends_with('Z'));
         rename(&db, first, "'); DROP TABLE decks; --".into())
             .await
             .unwrap();
@@ -23,15 +36,16 @@ fn crud_order_and_persistence() {
         let restored = list(&db).await.unwrap();
         assert_eq!((restored[0].id, restored[1].id), (second, first));
         assert_eq!(restored[1].name, "'); DROP TABLE decks; --");
-        assert_eq!(restored[1].created_at, decks[0].created_at);
-        assert!(restored[1].updated_at >= restored[1].created_at);
+        let (_, restored_created_at, updated_at) = stored_fields(&db, first).await;
+        assert_eq!(restored_created_at, created_at);
+        assert!(updated_at >= created_at);
         delete(&db, second).await.unwrap();
         create(&db, "追加".into()).await.unwrap();
         let remaining = list(&db).await.unwrap();
         assert_eq!(remaining.len(), 2);
         assert_eq!(remaining[0].id, first);
         assert!(remaining[1].id > second);
-        assert!(remaining[1].sort_order > remaining[0].sort_order);
+        assert!(stored_fields(&db, remaining[1].id).await.0 > stored_fields(&db, first).await.0);
     });
 }
 

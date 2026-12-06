@@ -8,9 +8,6 @@ use serde::Serialize;
 pub struct Deck {
     pub id: i64,
     pub name: String,
-    pub sort_order: i64,
-    pub created_at: String,
-    pub updated_at: String,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -34,16 +31,19 @@ fn validate_name(name: String) -> Result<String, DeckError> {
 }
 
 pub async fn list(db: &Database) -> Result<Vec<Deck>, DeckError> {
-    Ok(db.with_connection(|connection| {
-        let mut statement = connection.prepare(
-            "SELECT id, name, sort_order, created_at, updated_at FROM decks ORDER BY sort_order, id",
-        )?;
-        let rows = statement.query_map([], |row| Ok(Deck {
-            id: row.get(0)?, name: row.get(1)?, sort_order: row.get(2)?,
-            created_at: row.get(3)?, updated_at: row.get(4)?,
-        }))?;
-        Ok(rows.collect::<Result<Vec<_>, _>>()?)
-    }).await?)
+    Ok(db
+        .with_connection(|connection| {
+            let mut statement =
+                connection.prepare("SELECT id, name FROM decks ORDER BY sort_order, id")?;
+            let rows = statement.query_map([], |row| {
+                Ok(Deck {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        })
+        .await?)
 }
 
 pub async fn create(db: &Database, name: String) -> Result<(), DeckError> {
