@@ -335,7 +335,7 @@
   {#if error}
     <div class="notice" role="alert">{error} <button onclick={load} disabled={busy}>再読み込み</button></div>
   {/if}
-  <span id="deck-reorder-hint" class="visually-hidden">見出しをドラッグするか、見出しにフォーカスして左右の矢印キーで移動できます。</span>
+  <span id="deck-reorder-hint" class="visually-hidden">ハンドルをドラッグするか、フォーカスして左右の矢印キーで移動できます。</span>
   <span class="visually-hidden" role="status">{reorderNotice}</span>
   <main bind:this={deckList} aria-label="デック一覧" tabindex="-1">
     {#if !loaded && busy}
@@ -347,13 +347,19 @@
       <section class="deck" aria-label={deck.name} class:dragged={draggedIndex === index}
         class:drop-before={dropSlot === index} class:drop-after={index === decks.length - 1 && dropSlot === decks.length}>
         <header>
-          <h2>
-            <button class="deck-handle" class:reorderable={canReorder} disabled={decks.length < 2}
-              aria-disabled={!canReorder} aria-describedby="deck-reorder-hint" aria-keyshortcuts="ArrowLeft ArrowRight"
-              title={deck.name} onpointerdown={(event) => startDrag(event, index)} onpointermove={dragOver}
-              onpointerup={dropDeck} onpointercancel={cancelDrag} onlostpointercapture={cancelDrag}
-              onkeydown={(event) => reorderWithKeyboard(event, index)}>{deck.name}</button>
-          </h2>
+          <button type="button" class="deck-handle" class:reorderable={canReorder} disabled={decks.length < 2}
+            aria-label={`${deck.name}を並び替え`} aria-disabled={!canReorder}
+            aria-describedby="deck-reorder-hint" aria-keyshortcuts="ArrowLeft ArrowRight"
+            title="デックを並び替え" onpointerdown={(event) => startDrag(event, index)} onpointermove={dragOver}
+            onpointerup={dropDeck} onpointercancel={cancelDrag} onlostpointercapture={cancelDrag}
+            onkeydown={(event) => reorderWithKeyboard(event, index)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="5" cy="3" r="1.3" /><circle cx="11" cy="3" r="1.3" />
+              <circle cx="5" cy="8" r="1.3" /><circle cx="11" cy="8" r="1.3" />
+              <circle cx="5" cy="13" r="1.3" /><circle cx="11" cy="13" r="1.3" />
+            </svg>
+          </button>
+          <h2 title={deck.name}>{deck.name}</h2>
           <button type="button" class="deck-menu-trigger" popovertarget={`deck-actions-${deck.id}`}
             disabled={busy || !loaded} aria-label={`${deck.name}の操作メニュー`} title="デックの操作">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -481,11 +487,11 @@
     border-bottom: 1px solid var(--color-control-pressed);
   }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
-  header h2 { flex: 1; min-width: 0; margin: 0; }
-  .deck-handle { display: block; width: 100%; min-height: 0; padding: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck-handle { display: grid; place-items: center; flex: 0 0 24px; padding: 0; color: var(--color-muted); }
+  .deck-handle svg { width: 16px; height: 16px; fill: currentColor; }
   .deck-handle.reorderable { cursor: grab; user-select: none; touch-action: none; }
   .deck.dragged .deck-handle { cursor: grabbing; }
-  .deck-handle:disabled { color: inherit; opacity: 1; }
   .deck.dragged { opacity: .55; }
   .deck:is(.drop-before, .drop-after)::after {
     content: '';
