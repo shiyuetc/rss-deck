@@ -4,14 +4,19 @@
   import Navigation from './Navigation.svelte';
 
   type Deck = { id: number; name: string };
+  type Feed = { id: number; url: string };
   let decks = $state<Deck[]>([]);
   let busy = $state(true);
   let loaded = $state(false);
   let error = $state('');
   let dialogError = $state('');
-  let mode = $state<'create' | 'rename' | 'delete'>('create');
+  let mode = $state<'create' | 'rename' | 'delete' | 'feeds'>('create');
   let target = $state<Deck | null>(null);
   let name = $state('');
+  let feeds = $state<Feed[]>([]);
+  let feedsLoaded = $state(false);
+  let feedUrl = $state('');
+  let feedInput = $state<HTMLInputElement>();
   let deckList: HTMLElement;
   let dialog: HTMLDialogElement;
   let input = $state<HTMLInputElement>();
@@ -46,6 +51,15 @@
     name = deck?.name ?? '';
     dialogError = '';
     dialog.showModal();
+    if (nextMode === 'feeds') {
+      feeds = [];
+      feedsLoaded = false;
+      feedUrl = '';
+      await loadFeeds();
+      await tick();
+      feedInput?.focus();
+      return;
+    }
     await tick();
     if (mode !== 'delete') { input?.focus(); input?.select(); }
   }
@@ -53,6 +67,56 @@
   function restoreFocus() {
     if (opener?.isConnected && !(opener instanceof HTMLButtonElement && opener.disabled)) opener.focus();
     else focusList();
+  }
+
+  async function loadFeeds() {
+    if (busy || !target) return;
+    busy = true;
+    dialogError = '';
+    try {
+      feeds = await invoke<Feed[]>('list_deck_feeds', { deckId: target.id });
+      feedsLoaded = true;
+    } catch (reason) {
+      dialogError = message(reason);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function addFeed(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || !feedsLoaded || !target) return;
+    busy = true;
+    dialogError = '';
+    try {
+      const feed = await invoke<Feed>('add_deck_feed', { deckId: target.id, url: feedUrl });
+      if (!feeds.some(item => item.id === feed.id)) {
+        feeds = [...feeds, feed].sort((a, b) => a.id - b.id);
+      }
+      feedUrl = '';
+    } catch (reason) {
+      dialogError = message(reason);
+    } finally {
+      busy = false;
+      await tick();
+      feedInput?.focus();
+    }
+  }
+
+  async function removeFeed(feedId: number) {
+    if (busy || !target) return;
+    busy = true;
+    dialogError = '';
+    try {
+      await invoke('remove_deck_feed', { deckId: target.id, feedId });
+      feeds = feeds.filter(feed => feed.id !== feedId);
+    } catch (reason) {
+      dialogError = message(reason);
+    } finally {
+      busy = false;
+      await tick();
+      feedInput?.focus();
+    }
   }
 
   async function submit(event: SubmitEvent) {
@@ -117,6 +181,7 @@
             <button title="左へ移動" aria-label={`${deck.name}を左へ移動`} disabled={busy || !loaded || index === 0} onclick={() => move(index, -1)}>←</button>
             <button title="右へ移動" aria-label={`${deck.name}を右へ移動`} disabled={busy || !loaded || index === decks.length - 1} onclick={() => move(index, 1)}>→</button>
             <button disabled={busy || !loaded} aria-label={`${deck.name}の名前を変更`} onclick={() => open('rename', deck)}>名前変更</button>
+            <button disabled={busy || !loaded} aria-label={`${deck.name}のフィードを管理`} onclick={() => open('feeds', deck)}>フィード管理</button>
             <button disabled={busy || !loaded} aria-label={`${deck.name}を削除`} onclick={() => open('delete', deck)}>削除</button>
           </div>
         </header>
@@ -126,21 +191,52 @@
 </section>
 
 <dialog bind:this={dialog} aria-labelledby="deck-dialog-title" onclose={restoreFocus} oncancel={(event) => { if (busy) event.preventDefault(); }}>
-  <form onsubmit={submit}>
-    <h2 id="deck-dialog-title">{mode === 'create' ? 'デックを追加' : mode === 'rename' ? 'デック名を変更' : 'デックを削除'}</h2>
-    {#if mode === 'delete'}
-      <p class="confirmation">「{target?.name}」を削除します。この操作は取り消せません。</p>
+  {#if mode === 'feeds'}
+    <h2 id="deck-dialog-title">{target?.name}のフィード管理</h2>
+    <form onsubmit={addFeed}>
+      <label for="feed-url">フィード URL</label>
+      <div class="feed-row">
+        <input bind:this={feedInput} id="feed-url" bind:value={feedUrl} inputmode="url" required disabled={busy || !feedsLoaded} autocomplete="off" />
+        <button type="submit" class="primary" disabled={busy || !feedsLoaded}>登録</button>
+      </div>
+    </form>
+    {#if dialogError}<p class="error feed-status" role="alert">{dialogError}</p>{/if}
+    {#if !feedsLoaded && busy}
+      <p class="feed-status" role="status">読み込み中…</p>
+    {:else if !feedsLoaded}
+      <button type="button" onclick={loadFeeds}>再読み込み</button>
+    {:else if feeds.length === 0}
+      <p class="feed-status">登録済みのフィードはありません</p>
     {:else}
-      <label for="deck-name">デック名</label>
-      <input bind:this={input} id="deck-name" bind:value={name} required disabled={busy} autocomplete="off" aria-describedby="name-hint" />
-      <small id="name-hint">1〜100文字</small>
+      <ul class="feed-list" aria-label="登録済みフィード">
+        {#each feeds as feed (feed.id)}
+          <li class="feed-row">
+            <span>{feed.url}</span>
+            <button type="button" disabled={busy} aria-label={`${feed.url}の登録を解除`} onclick={() => removeFeed(feed.id)}>解除</button>
+          </li>
+        {/each}
+      </ul>
     {/if}
-    {#if dialogError}<p class="error" role="alert">{dialogError}</p>{/if}
     <div class="dialog-actions">
-      <button type="button" disabled={busy} onclick={() => dialog.close()}>キャンセル</button>
-      <button class:danger={mode === 'delete'} class:primary={mode !== 'delete'} type="submit" disabled={busy}>{busy ? '処理中…' : mode === 'delete' ? '削除' : mode === 'create' ? '追加' : '保存'}</button>
+      <button type="button" disabled={busy} onclick={() => dialog.close()}>閉じる</button>
     </div>
-  </form>
+  {:else}
+    <form onsubmit={submit}>
+      <h2 id="deck-dialog-title">{mode === 'create' ? 'デックを追加' : mode === 'rename' ? 'デック名を変更' : 'デックを削除'}</h2>
+      {#if mode === 'delete'}
+        <p class="confirmation">「{target?.name}」を削除します。この操作は取り消せません。</p>
+      {:else}
+        <label for="deck-name">デック名</label>
+        <input bind:this={input} id="deck-name" bind:value={name} required disabled={busy} autocomplete="off" aria-describedby="name-hint" />
+        <small id="name-hint">1〜100文字</small>
+      {/if}
+      {#if dialogError}<p class="error" role="alert">{dialogError}</p>{/if}
+      <div class="dialog-actions">
+        <button type="button" disabled={busy} onclick={() => dialog.close()}>キャンセル</button>
+        <button class:danger={mode === 'delete'} class:primary={mode !== 'delete'} type="submit" disabled={busy}>{busy ? '処理中…' : mode === 'delete' ? '削除' : mode === 'create' ? '追加' : '保存'}</button>
+      </div>
+    </form>
+  {/if}
 </dialog>
 
 <style>
@@ -186,4 +282,8 @@
   .danger:hover:enabled { background: var(--color-close-pressed); }
   .confirmation, .error { font-size: 13px; overflow-wrap: anywhere; margin: 0; }
   .error { color: var(--color-close-hover); }
+  .feed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+  .feed-list { display: grid; gap: var(--space-1); padding: 0; list-style: none; }
+  .feed-list, .feed-status { margin: var(--space-2) 0 0; font-size: 13px; overflow-wrap: anywhere; }
+  dialog h2 { overflow-wrap: anywhere; }
 </style>

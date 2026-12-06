@@ -28,6 +28,9 @@ fn main() -> ExitCode {
             rss_deck::decks::commands::rename_deck,
             rss_deck::decks::commands::delete_deck,
             rss_deck::decks::commands::reorder_decks,
+            rss_deck::feeds::list_deck_feeds,
+            rss_deck::feeds::add_deck_feed,
+            rss_deck::feeds::remove_deck_feed,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

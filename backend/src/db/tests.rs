@@ -34,7 +34,7 @@ fn initializes_file_and_connection_settings() {
             )?;
             assert_eq!(
                 (version, foreign_keys, timeout, synchronous, tables),
-                (2, 1, 5000, 2, 1)
+                (3, 1, 5000, 2, 3)
             );
             assert_eq!(journal, "wal");
             Ok(())
@@ -290,16 +290,16 @@ fn serializes_concurrent_operations_off_the_calling_thread() {
 }
 
 #[test]
-fn upgrades_version_one_and_preserves_decks_on_reopen() {
+fn upgrades_version_two_and_preserves_decks_on_reopen() {
     let directory = temporary_directory();
     let mut connection = Connection::open(directory.path().join(DATABASE_FILENAME)).unwrap();
-    migrations::apply(&mut connection, &migrations::MIGRATIONS[..1]).unwrap();
+    migrations::apply(&mut connection, &migrations::MIGRATIONS[..2]).unwrap();
+    connection
+        .execute("INSERT INTO decks(name, sort_order) VALUES (?1, 0)", ["Existing deck"])
+        .unwrap();
     drop(connection);
     block_on(async {
         let db = Database::open(directory.path().into()).await.unwrap();
-        crate::decks::create(&db, "Existing deck".into())
-            .await
-            .unwrap();
         drop(db);
         let db = Database::open(directory.path().into()).await.unwrap();
         assert_eq!(
