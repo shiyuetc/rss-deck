@@ -105,9 +105,9 @@
 
   function focusList() { deckList?.focus(); }
 
-  async function open(nextMode: typeof mode, deck: Deck | null = null) {
+  async function open(nextMode: typeof mode, deck: Deck | null = null, trigger = document.activeElement) {
     if (busy || !loaded) return;
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    opener = trigger instanceof HTMLElement ? trigger : null;
     mode = nextMode;
     target = deck;
     name = deck?.name ?? '';
@@ -124,6 +124,13 @@
     }
     await tick();
     if (mode !== 'delete') { input?.focus(); input?.select(); }
+  }
+
+  function openDeckAction(event: MouseEvent, action: 'rename' | 'feeds' | 'delete', deck: Deck) {
+    const item = event.currentTarget as HTMLButtonElement;
+    const trigger = item.closest('header')?.querySelector<HTMLButtonElement>('.deck-menu-trigger');
+    item.closest<HTMLElement>('[popover]')?.hidePopover();
+    void open(action, deck, trigger);
   }
 
   function restoreFocus() {
@@ -347,10 +354,17 @@
               onpointerup={dropDeck} onpointercancel={cancelDrag} onlostpointercapture={cancelDrag}
               onkeydown={(event) => reorderWithKeyboard(event, index)}>{deck.name}</button>
           </h2>
-          <div class="actions">
-            <button disabled={busy || !loaded} aria-label={`${deck.name}の名前を変更`} onclick={() => open('rename', deck)}>名前変更</button>
-            <button disabled={busy || !loaded} aria-label={`${deck.name}のフィードを管理`} onclick={() => open('feeds', deck)}>フィード管理</button>
-            <button disabled={busy || !loaded} aria-label={`${deck.name}を削除`} onclick={() => open('delete', deck)}>削除</button>
+          <button type="button" class="deck-menu-trigger" popovertarget={`deck-actions-${deck.id}`}
+            disabled={busy || !loaded} aria-label={`${deck.name}の操作メニュー`} title="デックの操作">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+          <div class="deck-menu" id={`deck-actions-${deck.id}`} popover="auto" role="group" aria-label={`${deck.name}の操作`}>
+            <button type="button" onclick={(event) => openDeckAction(event, 'rename', deck)}>名前変更</button>
+            <button type="button" onclick={(event) => openDeckAction(event, 'feeds', deck)}>フィード管理</button>
+            <button type="button" class="delete-action" onclick={(event) => openDeckAction(event, 'delete', deck)}>削除</button>
           </div>
         </header>
         {#if articles.get(deck.id)?.length}
@@ -456,8 +470,9 @@
     border-radius: var(--radius-control);
     overflow: hidden;
   }
-  header { padding: var(--space-3); }
+  header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
+  header h2 { flex: 1; min-width: 0; margin: 0; }
   .deck-handle { display: block; width: 100%; min-height: 0; padding: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .deck-handle.reorderable { cursor: grab; user-select: none; touch-action: none; }
   .deck.dragged .deck-handle { cursor: grabbing; }
@@ -475,8 +490,27 @@
   .deck.drop-before::after { inset-inline-start: 0; }
   .deck.drop-after::after { inset-inline-end: 0; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .actions { display: flex; gap: var(--space-1); flex-wrap: wrap; }
-  .actions button { font-size: 12px; }
+  .deck-menu-trigger { display: grid; place-items: center; width: 32px; flex: 0 0 32px; padding: 0; }
+  .deck-menu-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .deck-menu-trigger:has(+ :popover-open) { background: var(--color-selected); }
+  .deck-menu {
+    inset: auto;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline;
+    align-self: start;
+    justify-self: end;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-1);
+    min-width: 132px;
+    border: 1px solid var(--color-control-pressed);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 4px 12px var(--color-overlay);
+  }
+  .deck-menu:popover-open { display: grid; }
+  .deck-menu button { text-align: start; font-size: 13px; }
+  .deck-menu .delete-action { color: var(--color-close-hover); }
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
   .empty button { color: var(--color-text); background: var(--color-selected); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
