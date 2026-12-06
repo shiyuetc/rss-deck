@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
+  import Settings from '@lucide/svelte/icons/settings';
   import { invoke } from '@tauri-apps/api/core';
   import Navigation from './Navigation.svelte';
 
@@ -353,19 +355,12 @@
             title="デックを並び替え" onpointerdown={(event) => startDrag(event, index)} onpointermove={dragOver}
             onpointerup={dropDeck} onpointercancel={cancelDrag} onlostpointercapture={cancelDrag}
             onkeydown={(event) => reorderWithKeyboard(event, index)}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="5" cy="3" r="1.3" /><circle cx="11" cy="3" r="1.3" />
-              <circle cx="5" cy="8" r="1.3" /><circle cx="11" cy="8" r="1.3" />
-              <circle cx="5" cy="13" r="1.3" /><circle cx="11" cy="13" r="1.3" />
-            </svg>
+            <GripVertical size={16} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
           </button>
           <h2 title={deck.name}>{deck.name}</h2>
           <button type="button" class="deck-menu-trigger" popovertarget={`deck-actions-${deck.id}`}
             disabled={busy || !loaded} aria-label={`${deck.name}の操作メニュー`} title="デックの操作">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
+            <Settings size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
           <div class="deck-menu" id={`deck-actions-${deck.id}`} popover="auto" role="group" aria-label={`${deck.name}の操作`}>
             <button type="button" onclick={(event) => openDeckAction(event, 'feeds', deck)}>フィード管理</button>
@@ -489,7 +484,6 @@
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
   header h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .deck-handle { display: grid; place-items: center; flex: 0 0 24px; padding: 0; color: var(--color-muted); }
-  .deck-handle svg { width: 16px; height: 16px; fill: currentColor; }
   .deck-handle.reorderable { cursor: grab; user-select: none; touch-action: none; }
   .deck.dragged .deck-handle { cursor: grabbing; }
   .deck.dragged { opacity: .55; }
@@ -506,7 +500,6 @@
   .deck.drop-after::after { inset-inline-end: 0; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .deck-menu-trigger { display: grid; place-items: center; width: 32px; flex: 0 0 32px; padding: 0; }
-  .deck-menu-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .deck-menu-trigger:has(+ :popover-open) { background: var(--color-selected); }
   .deck-menu {
     inset: auto;
