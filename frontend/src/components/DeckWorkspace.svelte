@@ -475,8 +475,8 @@
   }
   button, input { font: inherit; color: inherit; }
   button { border: 0; border-radius: var(--radius-control); background: transparent; padding: var(--space-1) var(--space-2); min-height: 32px; }
-  button:hover:enabled { background: var(--color-control-hover); }
-  button:active:enabled { background: var(--color-control-pressed); }
+  button:where(:not(.deck-handle)):hover:enabled { background: var(--color-control-hover); }
+  button:where(:not(.deck-handle)):active:enabled { background: var(--color-control-pressed); }
   button:disabled { color: var(--color-muted); opacity: 0.55; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .deck {
