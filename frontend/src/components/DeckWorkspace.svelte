@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
-  import Settings from '@lucide/svelte/icons/settings';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import { invoke } from '@tauri-apps/api/core';
   import Navigation from './Navigation.svelte';
 
@@ -371,7 +371,7 @@
           <h2 title={deck.name}>{deck.name}</h2>
           <button type="button" class="deck-menu-trigger" popovertarget={`deck-actions-${deck.id}`}
             disabled={busy || !loaded} aria-label={`${deck.name}の操作メニュー`} title="デックの操作">
-            <Settings size={18} strokeWidth={1.5} aria-hidden="true" />
+            <Ellipsis size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
           <div class="deck-menu" id={`deck-actions-${deck.id}`} popover="auto" role="group" aria-label={`${deck.name}の操作`}>
             <button type="button" onclick={(event) => openDeckAction(event, 'feeds', deck)}>フィード管理</button>
