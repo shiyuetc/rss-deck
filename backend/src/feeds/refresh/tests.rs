@@ -7,24 +7,29 @@ use std::{
 };
 use tauri::async_runtime::block_on;
 
-fn serve(responses: Vec<String>) -> (String, thread::JoinHandle<()>) {
+fn serve(responses: Vec<String>) -> (String, thread::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/feed", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
+        let mut requests = Vec::new();
         for response in responses {
             let (mut stream, _) = listener.accept().unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();
             let mut request = BufReader::new(&stream);
+            let mut headers = String::new();
             loop {
                 let mut line = String::new();
                 if request.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
                     break;
                 }
+                headers.push_str(&line);
             }
+            requests.push(headers);
             stream.write_all(response.as_bytes()).unwrap();
         }
+        requests
     });
     (url, server)
 }
@@ -157,6 +162,54 @@ fn shares_site_icon_failures_and_retries_without_losing_articles() {
         assert!(list.feed_icons.values().all(|icon| icon == "data:image/svg+xml;base64,PHN2Zy8+"));
     });
     server.join().unwrap();
+}
+
+#[test]
+fn reuses_http_validators_and_keeps_articles_on_not_modified() {
+    let rss = r#"<rss version="2.0"><channel>
+      <title>Example</title><description>News</description>
+      <item><guid isPermaLink="false">story</guid><title>Original</title></item>
+    </channel></rss>"#;
+    let last_modified = "Sun, 06 Dec 2026 08:00:00 GMT";
+    let initial = ok(rss).replacen(
+        "\r\n\r\n",
+        &format!("\r\nETag: \"v1\"\r\nLast-Modified: {last_modified}\r\n\r\n"),
+        1,
+    );
+    let (url, server) = serve(vec![
+        initial,
+        "HTTP/1.1 304 Not Modified\r\nETag: \"v2\"\r\nConnection: close\r\n\r\n".into(),
+        ok(&rss.replace("Original", "Edited")),
+        ok(rss),
+    ]);
+    let directory = tempfile::tempdir().unwrap();
+    block_on(async {
+        let db = Database::open(directory.path().into()).await.unwrap();
+        decks::create(&db, "A".into()).await.unwrap();
+        let deck = decks::list(&db).await.unwrap().remove(0);
+        feeds::add(&db, deck.id, &url).await.unwrap();
+        let client = Client::builder().no_proxy().timeout(Duration::from_secs(3)).build().unwrap();
+
+        for title in ["Original", "Original", "Edited", "Original"] {
+            let results = refresh_registered(&client, &db).await.unwrap();
+            assert!(matches!(results.as_slice(), [RefreshResult::Saved { .. }]));
+            db.with_connection(move |connection| {
+                let titles = connection.prepare("SELECT title FROM articles")?
+                    .query_map([], |row| row.get::<_, String>(0))?
+                    .collect::<Result<Vec<_>, _>>()?;
+                assert_eq!(titles, [title]);
+                Ok(())
+            }).await.unwrap();
+        }
+    });
+    let requests = server.join().unwrap();
+    let headers: Vec<_> = requests.iter().map(|request| request.to_ascii_lowercase()).collect();
+    assert!(!headers[0].contains("if-none-match:"));
+    assert!(headers[1].contains("if-none-match: \"v1\""));
+    assert!(headers[1].contains(&format!("if-modified-since: {}", last_modified.to_ascii_lowercase())));
+    assert!(headers[2].contains("if-none-match: \"v2\""));
+    assert!(!headers[3].contains("if-none-match:"));
+    assert!(!headers[3].contains("if-modified-since:"));
 }
 
 #[test]

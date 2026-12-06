@@ -1,24 +1,40 @@
 use crate::db::{Database, DatabaseError};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use feed_rs::{model, parser};
-use reqwest::{redirect, Client, Response};
+use reqwest::{header, redirect, Client, Response, StatusCode};
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{fmt::Write, time::Duration};
 use tauri::{
     async_runtime::{spawn_blocking, Mutex},
-    State, Url,
+    AppHandle, Emitter, Manager, State, Url,
 };
 
 const MAX_FEED_BYTES: usize = 5 * 1024 * 1024;
 const MAX_ICON_BYTES: usize = 128 * 1024;
 const MAX_SITE_BYTES: usize = 512 * 1024;
+const REFRESH_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
-#[derive(Default)]
-pub struct RefreshState(Mutex<()>);
+pub struct RefreshState {
+    client: Client,
+    running: Mutex<()>,
+}
 
-#[derive(Serialize)]
+impl RefreshState {
+    pub fn new() -> Result<Self, reqwest::Error> {
+        let client = Client::builder()
+            .user_agent(concat!("RSS-Deck/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(15))
+            .redirect(redirect::Policy::limited(5))
+            .referer(false)
+            .build()?;
+        Ok(Self { client, running: Mutex::new(()) })
+    }
+}
+
+#[derive(Clone, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum RefreshResult {
     Saved { feed_id: i64 },
@@ -40,6 +56,35 @@ enum RefreshError {
     Parse,
     #[error("フィードの保存に失敗しました。")]
     Database(#[from] DatabaseError),
+}
+
+struct HttpValidators {
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+impl HttpValidators {
+    fn from_response(response: &Response) -> Self {
+        let read = |name| response.headers().get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        Self {
+            etag: read(header::ETAG),
+            last_modified: read(header::LAST_MODIFIED),
+        }
+    }
+
+    fn is_present(&self) -> bool {
+        self.etag.is_some() || self.last_modified.is_some()
+    }
+}
+
+struct RegisteredFeed {
+    id: i64,
+    url: String,
+    validators: HttpValidators,
+    icon_url: Option<String>,
+    site_url: Option<String>,
 }
 
 fn network_error(error: reqwest::Error) -> RefreshError {
@@ -307,14 +352,20 @@ fn article_key(
     key
 }
 
-async fn save_feed(db: &Database, feed_id: i64, feed: model::Feed) -> Result<bool, DatabaseError> {
+async fn save_feed(
+    db: &Database,
+    feed_id: i64,
+    feed: model::Feed,
+    validators: HttpValidators,
+) -> Result<bool, DatabaseError> {
     db.with_connection(move |connection| {
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let updated = transaction.execute(
             "UPDATE feeds SET title = COALESCE(?1, title), description = COALESCE(?2, description),
-             site_url = COALESCE(?3, site_url), last_fetched_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?4",
-            params![feed.title.map(|title| title.content), feed.description.map(|text| text.content), page_url(&feed.links), feed_id],
+             site_url = COALESCE(?3, site_url), last_fetched_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             http_etag = ?4, http_last_modified = ?5 WHERE id = ?6",
+            params![feed.title.map(|title| title.content), feed.description.map(|text| text.content),
+                page_url(&feed.links), validators.etag, validators.last_modified, feed_id],
         )?;
         // A feed can be unregistered while its HTTP request is in flight.
         if updated == 0 {
@@ -355,24 +406,53 @@ async fn save_feed(db: &Database, feed_id: i64, feed: model::Feed) -> Result<boo
 async fn refresh_one(
     client: &Client,
     db: &Database,
-    feed_id: i64,
-    url: String,
+    registered: RegisteredFeed,
 ) -> Result<bool, RefreshError> {
-    let response = client.get(url).send().await.map_err(network_error)?;
-    if !response.status().is_success() {
-        return Err(RefreshError::HttpStatus(response.status().as_u16()));
+    let feed_id = registered.id;
+    let mut request = client.get(registered.url);
+    if let Some(etag) = &registered.validators.etag {
+        request = request.header(header::IF_NONE_MATCH, etag.as_str());
     }
-    let final_url = response.url().clone();
-    let body = read_body(response, MAX_FEED_BYTES).await?;
-    let parse_url = final_url.clone();
-    let feed = spawn_blocking(move || parse_feed(&body, &parse_url))
-        .await
-        .map_err(|_| RefreshError::Parse)??;
-    let declared = declared_icon(&feed, &final_url);
-    let site = page_url(&feed.links).and_then(|url| Url::parse(&url).ok());
-    if !save_feed(db, feed_id, feed).await? {
-        return Ok(false);
+    if let Some(last_modified) = &registered.validators.last_modified {
+        request = request.header(header::IF_MODIFIED_SINCE, last_modified.as_str());
     }
+    let response = request.send().await.map_err(network_error)?;
+    let validators = HttpValidators::from_response(&response);
+    let (declared, site) = if response.status() == StatusCode::NOT_MODIFIED
+        && registered.validators.is_present()
+    {
+        let updated = db.with_connection(move |connection| {
+            Ok(connection.execute(
+                "UPDATE feeds SET last_fetched_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+                 http_etag = COALESCE(?2, http_etag), http_last_modified = COALESCE(?3, http_last_modified)
+                 WHERE id = ?1",
+                params![feed_id, validators.etag, validators.last_modified],
+            )? > 0)
+        }).await?;
+        if !updated {
+            return Ok(false);
+        }
+        (
+            registered.icon_url.and_then(|url| Url::parse(&url).ok()),
+            registered.site_url.and_then(|url| Url::parse(&url).ok()),
+        )
+    } else {
+        if !response.status().is_success() {
+            return Err(RefreshError::HttpStatus(response.status().as_u16()));
+        }
+        let final_url = response.url().clone();
+        let body = read_body(response, MAX_FEED_BYTES).await?;
+        let parse_url = final_url.clone();
+        let feed = spawn_blocking(move || parse_feed(&body, &parse_url))
+            .await
+            .map_err(|_| RefreshError::Parse)??;
+        let declared = declared_icon(&feed, &final_url);
+        let site = page_url(&feed.links).and_then(|url| Url::parse(&url).ok());
+        if !save_feed(db, feed_id, feed, validators).await? {
+            return Ok(false);
+        }
+        (declared, site)
+    };
     if let Err(error) = refresh_icon(client, db, feed_id, declared, site).await {
         eprintln!("Failed to cache icon for feed {feed_id}: {error}");
     }
@@ -386,11 +466,17 @@ async fn refresh_registered(
     let feeds = db
         .with_connection(|connection| {
             let mut statement = connection.prepare(
-                "SELECT id, url FROM feeds WHERE EXISTS
+                "SELECT id, url, http_etag, http_last_modified, icon_url, site_url FROM feeds WHERE EXISTS
              (SELECT 1 FROM deck_feeds WHERE deck_feeds.feed_id = feeds.id) ORDER BY id",
             )?;
             let rows = statement.query_map([], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                Ok(RegisteredFeed {
+                    id: row.get(0)?,
+                    url: row.get(1)?,
+                    validators: HttpValidators { etag: row.get(2)?, last_modified: row.get(3)? },
+                    icon_url: row.get(4)?,
+                    site_url: row.get(5)?,
+                })
             })?;
             Ok(rows.collect::<Result<Vec<_>, _>>()?)
         })
@@ -398,8 +484,9 @@ async fn refresh_registered(
 
     let mut results = Vec::with_capacity(feeds.len());
     // Bound concurrency and continue refreshing other feeds when one fails.
-    for (feed_id, url) in feeds {
-        results.push(match refresh_one(client, db, feed_id, url).await {
+    for feed in feeds {
+        let feed_id = feed.id;
+        results.push(match refresh_one(client, db, feed).await {
             Ok(true) => RefreshResult::Saved { feed_id },
             Ok(false) => RefreshResult::Unregistered { feed_id },
             Err(error) => {
@@ -416,21 +503,34 @@ async fn refresh_registered(
     Ok(results)
 }
 
+pub async fn run_automatic_refresh(app: AppHandle) {
+    let state = app.state::<RefreshState>();
+    let db = app.state::<Database>();
+    let mut timer = tokio::time::interval(REFRESH_INTERVAL);
+    timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        timer.tick().await;
+        if let Ok(_refresh) = state.running.try_lock() {
+            match refresh_registered(&state.client, &db).await {
+                Ok(results) if !results.is_empty() => {
+                    if let Err(error) = app.emit("feeds-refreshed", results) {
+                        eprintln!("Failed to notify the window of automatic refresh: {error}");
+                    }
+                }
+                Ok(_) => {}
+                Err(error) => eprintln!("Automatic feed refresh failed: {error}"),
+            }
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn refresh_feeds(
     db: State<'_, Database>,
     state: State<'_, RefreshState>,
 ) -> Result<Vec<RefreshResult>, String> {
-    let _refresh = state.0.try_lock().map_err(|_| "フィードを更新中です。")?;
-    let client = Client::builder()
-        .user_agent(concat!("RSS-Deck/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(15))
-        .redirect(redirect::Policy::limited(5))
-        .referer(false)
-        .build()
-        .map_err(|_| "HTTP クライアントを初期化できませんでした。")?;
-    refresh_registered(&client, &db)
+    let _refresh = state.running.try_lock().map_err(|_| "フィードを更新中です。")?;
+    refresh_registered(&state.client, &db)
         .await
         .map_err(super::public_error)
 }

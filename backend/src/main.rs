@@ -7,6 +7,7 @@ use tauri::Manager;
 async fn initialize(app: &tauri::AppHandle) -> Result<(), Box<dyn Error + Send + Sync>> {
     let database = Database::open(app.path().app_data_dir()?).await?;
     app.manage(database);
+    app.manage(rss_deck::feeds::refresh::RefreshState::new()?);
     // Create the webview only after state is ready for its first IPC request.
     let config = app
         .config()
@@ -17,6 +18,7 @@ async fn initialize(app: &tauri::AppHandle) -> Result<(), Box<dyn Error + Send +
         .ok_or_else(|| std::io::Error::other("main window configuration not found"))?;
     let window = tauri::WebviewWindowBuilder::from_config(app, config)?.build()?;
     window.show()?;
+    tauri::async_runtime::spawn(rss_deck::feeds::refresh::run_automatic_refresh(app.clone()));
     Ok(())
 }
 
@@ -36,7 +38,6 @@ fn main() -> ExitCode {
             rss_deck::articles::open_article_url,
         ])
         .setup(|app| {
-            app.manage(rss_deck::feeds::refresh::RefreshState::default());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = initialize(&handle).await {

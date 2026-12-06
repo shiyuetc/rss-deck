@@ -6,6 +6,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Rss from '@lucide/svelte/icons/rss';
   import { invoke } from '@tauri-apps/api/core';
+  import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import Navigation from './Navigation.svelte';
 
   type Deck = { id: number; name: string };
@@ -44,6 +45,7 @@
   let input = $state<HTMLInputElement>();
   let opener: HTMLElement | null = null;
   let mounted = true;
+  let articleRequest = 0;
   let draggedIndex = $state<number | null>(null);
   let dropSlot = $state<number | null>(null);
   let pendingDrag: { pointerId: number; index: number; x: number; y: number } | null = null;
@@ -71,8 +73,24 @@
   }
 
   onMount(() => {
-    void load();
-    return () => { mounted = false; stopDrag(); };
+    let unlisten: UnlistenFn | undefined;
+    async function initialize() {
+      try {
+        const unsubscribe = await listen<RefreshResult[]>('feeds-refreshed', ({ payload }) => {
+          if (mounted) void applyRefreshResults(payload);
+        });
+        if (!mounted) {
+          unsubscribe();
+          return;
+        }
+        unlisten = unsubscribe;
+      } catch (reason) {
+        console.error('自動更新の通知を登録できませんでした。', reason);
+      }
+      if (mounted) await load();
+    }
+    void initialize();
+    return () => { mounted = false; unlisten?.(); stopDrag(); };
   });
 
   function summaryText(html: string | null) {
@@ -103,6 +121,7 @@
   }
 
   async function loadArticles() {
+    const request = ++articleRequest;
     articleError = '';
     try {
       const { articles: rows, feed_icons } = await invoke<DeckArticles>('list_deck_articles');
@@ -113,13 +132,22 @@
         if (items) items.push(row);
         else byDeck.set(row.deck_id, [row]);
       }
-      if (mounted) {
+      if (mounted && request === articleRequest) {
         articles = byDeck;
         feedIcons = feed_icons;
       }
     } catch (reason) {
-      if (mounted) articleError = message(reason);
+      if (mounted && request === articleRequest) articleError = message(reason);
     }
+  }
+
+  async function applyRefreshResults(results: RefreshResult[]) {
+    const failures = results.filter(result => result.status === 'failed');
+    const errors = [...new Set(failures.map(result => result.message))];
+    refreshError = failures.length > 0
+      ? `${failures.length}件のフィードを更新できませんでした。${errors.join(' ')}`
+      : '';
+    await loadArticles();
   }
 
   async function refreshArticles() {
@@ -129,12 +157,7 @@
     refreshError = '';
     try {
       const results = await invoke<RefreshResult[]>('refresh_feeds');
-      const failures = results.filter(result => result.status === 'failed');
-      if (failures.length > 0) {
-        const errors = [...new Set(failures.map(result => result.message))];
-        refreshError = `${failures.length}件のフィードを更新できませんでした。${errors.join(' ')}`;
-      }
-      await loadArticles();
+      await applyRefreshResults(results);
     } catch (reason) {
       refreshError = message(reason);
     } finally {
