@@ -444,7 +444,7 @@
     padding: var(--space-3);
     display: flex;
     align-items: stretch;
-    gap: var(--space-3);
+    gap: var(--space-1);
     min-width: 0;
     min-height: 0;
     overflow-x: auto;
@@ -471,7 +471,6 @@
     min-width: 0;
     min-height: 0;
     background: var(--color-nav-surface);
-    border-radius: var(--radius-control);
     overflow: hidden;
   }
   header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
