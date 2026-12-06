@@ -453,6 +453,10 @@
   }
   main > :is(.empty, .deck) { flex-shrink: 0; }
   main:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  main, .article-list {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-muted) transparent;
+  }
   button, input { font: inherit; color: inherit; }
   button { border: 0; border-radius: var(--radius-control); background: transparent; padding: var(--space-1) var(--space-2); min-height: 32px; }
   button:hover:enabled { background: var(--color-control-hover); }
