@@ -374,6 +374,7 @@
           </button>
           <div class="deck-menu" id={`deck-actions-${deck.id}`} popover="auto" role="group" aria-label={`${deck.name}の操作`}>
             <button type="button" onclick={(event) => openDeckAction(event, 'feeds', deck)}>フィード管理</button>
+            <hr class="deck-menu-separator" />
             <button type="button" onclick={(event) => openDeckAction(event, 'rename', deck)}>名前変更</button>
             <button type="button" class="delete-action" onclick={(event) => openDeckAction(event, 'delete', deck)}>削除</button>
           </div>
@@ -533,6 +534,11 @@
     box-shadow: 0 4px 12px var(--color-overlay);
   }
   .deck-menu:popover-open { display: grid; }
+  .deck-menu-separator {
+    margin: var(--space-1) calc(-1 * var(--space-1));
+    border: 0;
+    border-block-start: 1px solid var(--color-control-pressed);
+  }
   .deck-menu button {
     min-height: var(--menu-item-height);
     padding-block: 0;
