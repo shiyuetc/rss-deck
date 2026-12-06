@@ -28,6 +28,13 @@
   let input = $state<HTMLInputElement>();
   let opener: HTMLElement | null = null;
   let mounted = true;
+  let draggedIndex = $state<number | null>(null);
+  let dropSlot = $state<number | null>(null);
+  let pendingDrag: { pointerId: number; index: number; x: number; y: number } | null = null;
+  let dragX = 0;
+  let scrollFrame = 0;
+  let reorderNotice = $state('');
+  let canReorder = $derived(loaded && !busy && decks.length > 1);
 
   const message = (reason: unknown) => typeof reason === 'string' ? reason : '操作に失敗しました。もう一度お試しください。';
 
@@ -48,7 +55,7 @@
 
   onMount(() => {
     void load();
-    return () => { mounted = false; };
+    return () => { mounted = false; stopDrag(); };
   });
 
   function summaryText(html: string | null) {
@@ -200,25 +207,115 @@
     dialog.close();
   }
 
-  async function move(index: number, direction: number) {
-    if (busy || !loaded) return;
-    const destination = index + direction;
-    if (destination < 0 || destination >= decks.length) return;
+  async function moveDeck(index: number, destination: number) {
+    if (!canReorder || destination < 0 || destination >= decks.length || index === destination) return;
     const ids = decks.map(deck => deck.id);
-    [ids[index], ids[destination]] = [ids[destination], ids[index]];
+    const [id] = ids.splice(index, 1);
+    const name = decks[index].name;
+    ids.splice(destination, 0, id);
     busy = true;
     error = '';
+    reorderNotice = '';
     try {
       await invoke('reorder_decks', { ids });
       await load();
+      if (loaded) reorderNotice = `${name}を${destination + 1}番目に移動しました。`;
     } catch (reason) {
       error = message(reason);
       loaded = false;
       busy = false;
     }
   }
+
+  async function reorderWithKeyboard(event: KeyboardEvent, index: number) {
+    if (!canReorder || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    const handle = event.currentTarget as HTMLButtonElement;
+    await moveDeck(index, index + (event.key === 'ArrowLeft' ? -1 : 1));
+    await tick();
+    if (handle.isConnected && (document.activeElement === document.body || document.activeElement === handle)) {
+      handle.focus({ preventScroll: true });
+      handle.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  function startDrag(event: PointerEvent, index: number) {
+    if (!canReorder || pendingDrag || event.button !== 0 || !event.isPrimary) return;
+    const handle = event.currentTarget as HTMLButtonElement;
+    handle.setPointerCapture(event.pointerId);
+    pendingDrag = { pointerId: event.pointerId, index, x: event.clientX, y: event.clientY };
+  }
+
+  function slotAt(clientX: number) {
+    const cards = Array.from(deckList.querySelectorAll<HTMLElement>(':scope > .deck'));
+    const slot = cards.findIndex(card => {
+      const { left, width } = card.getBoundingClientRect();
+      return clientX < left + width / 2;
+    });
+    return slot === -1 ? cards.length : slot;
+  }
+
+  function stopHover() {
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+    dropSlot = null;
+  }
+
+  function stopDrag() {
+    stopHover();
+    draggedIndex = null;
+    pendingDrag = null;
+  }
+
+  function scrollEdge() {
+    scrollFrame = 0;
+    if (draggedIndex === null || dropSlot === null) return;
+    const { left, right, width } = deckList.getBoundingClientRect();
+    const edge = Math.min(64, width / 3);
+    const speed = dragX < left + edge ? -12 : dragX > right - edge ? 12 : 0;
+    const previous = deckList.scrollLeft;
+    deckList.scrollLeft += speed;
+    if (deckList.scrollLeft !== previous) {
+      dropSlot = slotAt(dragX);
+      scrollFrame = requestAnimationFrame(scrollEdge);
+    }
+  }
+
+  function dragOver(event: PointerEvent) {
+    if (pendingDrag?.pointerId !== event.pointerId || !canReorder) return;
+    if (draggedIndex === null) {
+      if (Math.hypot(event.clientX - pendingDrag.x, event.clientY - pendingDrag.y) < 5) return;
+      draggedIndex = pendingDrag.index;
+    }
+    if (!insideDeckList(event)) {
+      stopHover();
+      return;
+    }
+    dragX = event.clientX;
+    dropSlot = slotAt(dragX);
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollEdge);
+  }
+
+  function insideDeckList(event: PointerEvent) {
+    const { left, right, top, bottom } = deckList.getBoundingClientRect();
+    return event.clientX >= left && event.clientX < right && event.clientY >= top && event.clientY < bottom;
+  }
+
+  function dropDeck(event: PointerEvent) {
+    if (pendingDrag?.pointerId !== event.pointerId) return;
+    const index = draggedIndex;
+    stopDrag();
+    if (index === null || !insideDeckList(event)) return;
+    const slot = slotAt(event.clientX);
+    void moveDeck(index, slot > index ? slot - 1 : slot);
+  }
+
+  function cancelDrag(event: PointerEvent) {
+    if (pendingDrag?.pointerId === event.pointerId) stopDrag();
+  }
 </script>
 
+<svelte:window onblur={stopDrag} />
 <Navigation onadd={() => void open('create')} onlist={focusList} busy={busy || !loaded} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
   {#if loaded && decks.length > 0}
@@ -231,6 +328,8 @@
   {#if error}
     <div class="notice" role="alert">{error} <button onclick={load} disabled={busy}>再読み込み</button></div>
   {/if}
+  <span id="deck-reorder-hint" class="visually-hidden">見出しをドラッグするか、見出しにフォーカスして左右の矢印キーで移動できます。</span>
+  <span class="visually-hidden" role="status">{reorderNotice}</span>
   <main bind:this={deckList} aria-label="デック一覧" tabindex="-1">
     {#if !loaded && busy}
       <p class="empty" role="status">読み込み中…</p>
@@ -238,12 +337,17 @@
       <div class="empty"><p>デックがありません</p><button onclick={() => open('create')} disabled={busy}>デックを追加</button></div>
     {/if}
     {#each decks as deck, index (deck.id)}
-      <section class="deck" aria-label={deck.name}>
+      <section class="deck" aria-label={deck.name} class:dragged={draggedIndex === index}
+        class:drop-before={dropSlot === index} class:drop-after={index === decks.length - 1 && dropSlot === decks.length}>
         <header>
-          <h2 title={deck.name}>{deck.name}</h2>
+          <h2>
+            <button class="deck-handle" class:reorderable={canReorder} disabled={decks.length < 2}
+              aria-disabled={!canReorder} aria-describedby="deck-reorder-hint" aria-keyshortcuts="ArrowLeft ArrowRight"
+              title={deck.name} onpointerdown={(event) => startDrag(event, index)} onpointermove={dragOver}
+              onpointerup={dropDeck} onpointercancel={cancelDrag} onlostpointercapture={cancelDrag}
+              onkeydown={(event) => reorderWithKeyboard(event, index)}>{deck.name}</button>
+          </h2>
           <div class="actions">
-            <button title="左へ移動" aria-label={`${deck.name}を左へ移動`} disabled={busy || !loaded || index === 0} onclick={() => move(index, -1)}>←</button>
-            <button title="右へ移動" aria-label={`${deck.name}を右へ移動`} disabled={busy || !loaded || index === decks.length - 1} onclick={() => move(index, 1)}>→</button>
             <button disabled={busy || !loaded} aria-label={`${deck.name}の名前を変更`} onclick={() => open('rename', deck)}>名前変更</button>
             <button disabled={busy || !loaded} aria-label={`${deck.name}のフィードを管理`} onclick={() => open('feeds', deck)}>フィード管理</button>
             <button disabled={busy || !loaded} aria-label={`${deck.name}を削除`} onclick={() => open('delete', deck)}>削除</button>
@@ -342,6 +446,7 @@
   button:disabled { color: var(--color-muted); opacity: 0.55; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .deck {
+    position: relative;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     width: var(--deck-width);
@@ -353,7 +458,23 @@
   }
   header { padding: var(--space-3); }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
-  .deck h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck-handle { display: block; width: 100%; min-height: 0; padding: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck-handle.reorderable { cursor: grab; user-select: none; touch-action: none; }
+  .deck.dragged .deck-handle { cursor: grabbing; }
+  .deck-handle:disabled { color: inherit; opacity: 1; }
+  .deck.dragged { opacity: .55; }
+  .deck:is(.drop-before, .drop-after)::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset-block: 0;
+    width: 3px;
+    background: var(--color-focus);
+    pointer-events: none;
+  }
+  .deck.drop-before::after { inset-inline-start: 0; }
+  .deck.drop-after::after { inset-inline-end: 0; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .actions { display: flex; gap: var(--space-1); flex-wrap: wrap; }
   .actions button { font-size: 12px; }
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
