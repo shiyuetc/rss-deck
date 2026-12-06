@@ -12,7 +12,7 @@ pub struct Deck {
 
 #[derive(Debug, thiserror::Error)]
 pub enum DeckError {
-    #[error("デック名は1〜100文字で入力してください。")]
+    #[error("デック名は1〜20文字で入力してください。")]
     InvalidName,
     #[error("デックが見つかりません。一覧を再読み込みしてください。")]
     NotFound,
@@ -24,7 +24,7 @@ pub enum DeckError {
 
 fn validate_name(name: String) -> Result<String, DeckError> {
     let name = name.trim();
-    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+    if name.is_empty() || name.chars().count() > 20 || name.chars().any(char::is_control) {
         return Err(DeckError::InvalidName);
     }
     Ok(name.to_owned())

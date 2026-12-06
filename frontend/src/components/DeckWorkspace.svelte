@@ -9,6 +9,7 @@
   type Feed = { id: number; url: string };
   type Article = { deck_id: number; id: number; feed_title: string; title: string | null; summary: string | null; date: string | null };
   type RefreshResult = { status: 'saved' | 'unregistered' } | { status: 'failed'; message: string };
+  const maxDeckNameLength = 20;
   let decks = $state<Deck[]>([]);
   let articles = $state(new Map<number, Article[]>());
   let refreshing = $state(false);
@@ -192,12 +193,22 @@
     }
   }
 
+  function limitDeckName(event: Event & { currentTarget: HTMLInputElement }) {
+    if (event instanceof InputEvent && event.isComposing) return;
+    const field = event.currentTarget;
+    const characters = Array.from(field.value);
+    if (characters.length <= maxDeckNameLength) return;
+    const limited = characters.slice(0, maxDeckNameLength).join('');
+    field.value = limited;
+    name = limited;
+  }
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
     const trimmed = name.trim();
-    if (mode !== 'delete' && (!trimmed || Array.from(trimmed).length > 100)) {
-      dialogError = 'デック名は1〜100文字で入力してください。';
+    if (mode !== 'delete' && (!trimmed || Array.from(trimmed).length > maxDeckNameLength)) {
+      dialogError = `デック名は1〜${maxDeckNameLength}文字で入力してください。`;
       return;
     }
     busy = true;
@@ -426,8 +437,9 @@
         <p class="confirmation">「{target?.name}」を削除します。この操作は取り消せません。</p>
       {:else}
         <label for="deck-name">デック名</label>
-        <input bind:this={input} id="deck-name" bind:value={name} required disabled={busy} autocomplete="off" aria-describedby="name-hint" />
-        <small id="name-hint">1〜100文字</small>
+        <input bind:this={input} id="deck-name" bind:value={name} oninput={limitDeckName}
+          oncompositionend={limitDeckName} required disabled={busy} autocomplete="off" aria-describedby="name-hint" />
+        <small id="name-hint">1〜{maxDeckNameLength}文字</small>
       {/if}
       {#if dialogError}<p class="error" role="alert">{dialogError}</p>{/if}
       <div class="dialog-actions">

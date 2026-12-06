@@ -27,7 +27,8 @@ fn crud_order_and_persistence() {
         let (first_order, created_at, _) = stored_fields(&db, first).await;
         assert_eq!((first_order, stored_fields(&db, second).await.0), (0, 1));
         assert!(created_at.ends_with('Z'));
-        rename(&db, first, "'); DROP TABLE decks; --".into())
+        let renamed = "'); DELETE FROM d;--";
+        rename(&db, first, renamed.into())
             .await
             .unwrap();
         reorder(&db, vec![second, first]).await.unwrap();
@@ -35,7 +36,7 @@ fn crud_order_and_persistence() {
         let db = Database::open(directory.path().into()).await.unwrap();
         let restored = list(&db).await.unwrap();
         assert_eq!((restored[0].id, restored[1].id), (second, first));
-        assert_eq!(restored[1].name, "'); DROP TABLE decks; --");
+        assert_eq!(restored[1].name, renamed);
         let (_, restored_created_at, updated_at) = stored_fields(&db, first).await;
         assert_eq!(restored_created_at, created_at);
         assert!(updated_at >= created_at);
@@ -54,13 +55,14 @@ fn invalid_input_and_stale_order_leave_data_unchanged() {
     let directory = tempfile::tempdir().unwrap();
     block_on(async {
         let db = Database::open(directory.path().into()).await.unwrap();
-        for name in [" ".to_string(), "a".repeat(101), "a\0b".into()] {
+        for name in [" ".to_string(), "あ".repeat(21), "a\0b".into()] {
             assert!(matches!(
                 create(&db, name).await,
                 Err(DeckError::InvalidName)
             ));
         }
-        create(&db, "A".into()).await.unwrap();
+        let max_length_name = "あ".repeat(20);
+        create(&db, max_length_name.clone()).await.unwrap();
         create(&db, "B".into()).await.unwrap();
         let original = list(&db).await.unwrap();
         let ids: Vec<_> = original.iter().map(|deck| deck.id).collect();
@@ -85,7 +87,7 @@ fn invalid_input_and_stale_order_leave_data_unchanged() {
             );
         }
         assert!(matches!(
-            rename(&db, ids[0], " ".into()).await,
+            rename(&db, ids[0], "あ".repeat(21)).await,
             Err(DeckError::InvalidName)
         ));
         assert!(matches!(
@@ -93,6 +95,6 @@ fn invalid_input_and_stale_order_leave_data_unchanged() {
             Err(DeckError::NotFound)
         ));
         assert!(matches!(delete(&db, 999).await, Err(DeckError::NotFound)));
-        assert_eq!(list(&db).await.unwrap()[0].name, "A");
+        assert_eq!(list(&db).await.unwrap()[0].name, max_length_name);
     });
 }
