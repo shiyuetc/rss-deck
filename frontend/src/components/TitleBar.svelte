@@ -3,6 +3,7 @@
   import { isTauri } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { UnlistenFn } from '@tauri-apps/api/event';
+  import appIcon from '../assets/app.svg';
 
   let { title = 'RSS Deck' }: { title?: string } = $props();
   const appWindow = isTauri() ? getCurrentWindow() : null;
@@ -70,6 +71,7 @@
 <header class="titlebar">
   <!-- Only this region participates in native dragging / double-clicking. -->
   <div class="drag-region" data-tauri-drag-region>
+    <img class="app-icon" src={appIcon} alt="" width="16" height="16" draggable="false" />
     <span data-tauri-drag-region>{title}</span>
   </div>
   <div class="controls">
@@ -103,12 +105,14 @@
   .drag-region {
     display: flex;
     align-items: center;
+    gap: var(--space-2);
     flex: 1;
     min-width: 0;
     padding-inline: 14px;
     font-size: 12px;
     font-weight: 600;
   }
+  .app-icon { flex-shrink: 0; pointer-events: none; }
   .drag-region span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .controls { display: flex; flex-shrink: 0; }
   button {
