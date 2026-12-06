@@ -4,12 +4,14 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Plus from '@lucide/svelte/icons/plus';
+  import Rss from '@lucide/svelte/icons/rss';
   import { invoke } from '@tauri-apps/api/core';
   import Navigation from './Navigation.svelte';
 
   type Deck = { id: number; name: string };
   type Feed = { id: number; url: string };
-  type Article = { deck_id: number; id: number; feed_title: string; title: string | null; summary: string | null; date: string | null; url: string | null };
+  type Article = { deck_id: number; id: number; feed_id: number; feed_title: string; title: string | null; summary: string | null; date: string | null; url: string | null };
+  type DeckArticles = { articles: Article[]; feed_icons: Record<number, string> };
   type RefreshResult = { status: 'saved' | 'unregistered' } | { status: 'failed'; message: string };
   const maxDeckNameLength = 20;
   const articleDateTime = new Intl.DateTimeFormat('ja-JP', {
@@ -17,6 +19,8 @@
   });
   let decks = $state<Deck[]>([]);
   let articles = $state(new Map<number, Article[]>());
+  let feedIcons = $state<Record<number, string>>({});
+  let brokenFeedIcons = $state<Record<number, string>>({});
   let refreshing = $state(false);
   let refreshError = $state('');
   let articleError = $state('');
@@ -101,7 +105,7 @@
   async function loadArticles() {
     articleError = '';
     try {
-      const rows = await invoke<Article[]>('list_deck_articles');
+      const { articles: rows, feed_icons } = await invoke<DeckArticles>('list_deck_articles');
       const byDeck = new Map<number, Article[]>();
       for (const row of rows) {
         row.summary = summaryText(row.summary);
@@ -109,7 +113,10 @@
         if (items) items.push(row);
         else byDeck.set(row.deck_id, [row]);
       }
-      if (mounted) articles = byDeck;
+      if (mounted) {
+        articles = byDeck;
+        feedIcons = feed_icons;
+      }
     } catch (reason) {
       if (mounted) articleError = message(reason);
     }
@@ -441,7 +448,15 @@
 </section>
 
 {#snippet articleMeta(item: Article)}
+  {@const icon = feedIcons[item.feed_id]}
   <span class="article-meta">
+    <span class="article-source-icon" aria-hidden="true">
+      {#if icon && brokenFeedIcons[item.feed_id] !== icon}
+        <img src={icon} alt="" width="14" height="14" onerror={() => { brokenFeedIcons[item.feed_id] = icon; }} />
+      {:else}
+        <Rss size={14} />
+      {/if}
+    </span>
     <span class="article-source" title={item.feed_title}>{item.feed_title}</span>
     {#if item.date}
       {@const date = new Date(item.date)}
@@ -640,6 +655,8 @@
   .article-title a { position: relative; color: inherit; text-decoration: none; }
   .article-title a:is(:hover, :focus-visible) { text-decoration: underline; }
   .article-meta { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-muted); font-size: 12px; }
+  .article-source-icon { display: flex; flex: 0 0 14px; align-self: flex-start; margin-top: 2px; }
+  .article-source-icon img { object-fit: contain; }
   .article-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .article-meta time { flex-shrink: 0; white-space: nowrap; }
   .article-preview {

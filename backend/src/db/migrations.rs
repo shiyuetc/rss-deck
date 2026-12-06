@@ -26,6 +26,14 @@ pub(super) const MIGRATIONS: &[Migration] = &[
         version: 4,
         sql: include_str!("../../migrations/0004_articles.sql"),
     },
+    Migration {
+        version: 5,
+        sql: include_str!("../../migrations/0005_feed_icons.sql"),
+    },
+    Migration {
+        version: 6,
+        sql: include_str!("../../migrations/0006_site_icons.sql"),
+    },
 ];
 
 pub(super) fn apply(

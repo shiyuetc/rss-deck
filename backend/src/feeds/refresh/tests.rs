@@ -40,6 +40,7 @@ fn ok(body: &str) -> String {
 fn refreshes_shared_feed_once_and_preserves_articles_after_a_failed_refresh() {
     let rss = r#"<rss version="2.0"><channel>
       <title>Example</title><description>News</description><link>https://example.com/</link>
+      <image><url>/icon.svg</url><title>Example</title><link>https://example.com/</link></image>
       <item><guid isPermaLink="false">story-1</guid><title>Original</title>
         <pubDate>Thu, 03 Dec 2026 12:00:00 GMT</pubDate></item>
       <item><title>Linked</title><link>/linked</link></item>
@@ -47,6 +48,7 @@ fn refreshes_shared_feed_once_and_preserves_articles_after_a_failed_refresh() {
     </channel></rss>"#;
     let (url, server) = serve(vec![
         ok(rss),
+        "HTTP/1.1 200 OK\r\nContent-Type: image/svg+xml\r\nContent-Length: 6\r\nConnection: close\r\n\r\n<svg/>".into(),
         ok(&rss.replace("Original", "Edited")),
         ok("<html/>"),
     ]);
@@ -73,7 +75,10 @@ fn refreshes_shared_feed_once_and_preserves_articles_after_a_failed_refresh() {
             matches!(result.as_slice(), [RefreshResult::Failed { message, .. }]
             if message == &RefreshError::Parse.to_string())
         );
-        assert_eq!(crate::articles::list(&db).await.unwrap().len(), 6);
+        let list = crate::articles::list(&db).await.unwrap();
+        assert_eq!(list.articles.len(), 6);
+        assert_eq!(list.feed_icons.len(), 1);
+        assert_eq!(list.feed_icons.values().next().unwrap(), "data:image/svg+xml;base64,PHN2Zy8+");
 
         db.with_connection(|connection| {
             let (title, last_fetched): (String, String) =
@@ -102,6 +107,54 @@ fn refreshes_shared_feed_once_and_preserves_articles_after_a_failed_refresh() {
         })
         .await
         .unwrap();
+    });
+    server.join().unwrap();
+}
+
+#[test]
+fn shares_site_icon_failures_and_retries_without_losing_articles() {
+    let rss = r#"<rss version="2.0"><channel>
+      <title>Example</title><link>/site</link><description>News</description>
+      <item><guid isPermaLink="false">story</guid><title>Story</title></item>
+    </channel></rss>"#;
+    let declared = rss.replace(
+        "<item>",
+        "<image><url>/missing.svg</url><title>Example</title><link>/site</link></image><item>",
+    );
+    let html = ok(r#"<html><head><link rel="shortcut icon" href="/brand.svg"></head></html>"#);
+    let missing = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let svg = "HTTP/1.1 200 OK\r\nContent-Type: image/svg+xml\r\nContent-Length: 6\r\nConnection: close\r\n\r\n<svg/>";
+    let (url, server) = serve(vec![
+        ok(&declared), missing.into(), html.clone(), missing.into(), missing.into(), ok(rss),
+        ok(&declared), ok(rss),
+        ok(&declared), html, svg.into(), ok(rss),
+    ]);
+    let directory = tempfile::tempdir().unwrap();
+    block_on(async {
+        let db = Database::open(directory.path().into()).await.unwrap();
+        decks::create(&db, "A".into()).await.unwrap();
+        let deck = decks::list(&db).await.unwrap().remove(0);
+        feeds::add(&db, deck.id, &url).await.unwrap();
+        feeds::add(&db, deck.id, &format!("{url}-two")).await.unwrap();
+        let client = Client::builder().no_proxy().timeout(Duration::from_secs(3)).build().unwrap();
+
+        for _ in 0..2 {
+            let result = refresh_registered(&client, &db).await.unwrap();
+            assert!(matches!(result.as_slice(), [RefreshResult::Saved { .. }, RefreshResult::Saved { .. }]));
+            let list = crate::articles::list(&db).await.unwrap();
+            assert_eq!(list.articles.len(), 2);
+            assert!(list.feed_icons.is_empty());
+        }
+        db.with_connection(|connection| {
+            assert_eq!(connection.execute("UPDATE site_icons SET checked_at = unixepoch() - 86400", [])?, 1);
+            Ok(())
+        }).await.unwrap();
+        let result = refresh_registered(&client, &db).await.unwrap();
+        assert!(matches!(result.as_slice(), [RefreshResult::Saved { .. }, RefreshResult::Saved { .. }]));
+        let list = crate::articles::list(&db).await.unwrap();
+        assert_eq!(list.articles.len(), 2);
+        assert_eq!(list.feed_icons.len(), 2);
+        assert!(list.feed_icons.values().all(|icon| icon == "data:image/svg+xml;base64,PHN2Zy8+"));
     });
     server.join().unwrap();
 }
