@@ -2,9 +2,9 @@
   import { tick } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import Columns2 from '@lucide/svelte/icons/columns-2';
+  import Columns3 from '@lucide/svelte/icons/columns-3';
   import Plus from '@lucide/svelte/icons/plus';
-  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Settings from '@lucide/svelte/icons/settings';
 
   let { onadd, onlist, onrefresh, busy = false, canRefresh, refreshing }: {
@@ -65,17 +65,17 @@
 
 <nav aria-label="メインナビゲーション">
   <button class="item selected" aria-label="デック一覧" aria-current="page" title="デック一覧" onclick={onlist}>
-    <span class="icon"><Columns2 size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
+    <span class="icon"><Columns3 size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
   </button>
   <button class="item" aria-label="デック追加" title="デック追加" onclick={onadd} disabled={busy}>
-    <span class="icon"><Plus size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
+    <span class="icon"><Plus size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
   </button>
   <button type="button" class="item" aria-label={refreshLabel} title={refreshLabel}
     aria-busy={refreshing} onclick={onrefresh} disabled={busy || !canRefresh}>
-    <span class="icon"><RefreshCw size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
+    <span class="icon"><RotateCw size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
   </button>
   <button type="button" class="item settings" aria-label="設定" title="設定" popovertarget="app-settings">
-    <span class="icon"><Settings size="var(--icon-size)" strokeWidth={1.5} aria-hidden="true" /></span>
+    <span class="icon"><Settings size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
   </button>
   <div id="app-settings" class="settings-menu" popover="auto" role="group" aria-label="設定"
     ontoggle={(event) => { if (event.newState === 'closed') showThemes = false; }}>
