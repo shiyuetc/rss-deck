@@ -7,6 +7,7 @@
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Settings from '@lucide/svelte/icons/settings';
 
+  // 親コンポーネントから受け取るプロパティ
   let { onadd, onlist, onrefresh, busy = false, canRefresh, refreshing }: {
     onadd: () => void;
     onlist: () => void;
@@ -15,8 +16,11 @@
     canRefresh: boolean;
     refreshing: boolean;
   } = $props();
+
+  // フィード更新ボタンの表示ラベル
   const refreshLabel = $derived(refreshing ? 'フィードを更新中' : 'フィードを更新');
 
+  // テーマ設定
   const themes = [
     { value: 'light', label: 'ライト' },
     { value: 'dark', label: 'ダーク' },
@@ -28,25 +32,31 @@
   let themeButton: HTMLButtonElement;
   let submenu: HTMLElement;
 
+  // 保存されたテーマの読み込み
   function readTheme(): Theme {
     try {
+      // 前回選択したテーマをlocalStorageから取得する。取得できなければライトテーマを返す。
       return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light';
     } catch {
       return 'light';
     }
   }
 
+  // テーマの変更をDOMへ反映
   $effect.pre(() => { document.documentElement.dataset.theme = theme; });
 
+  // テーマの変更・保存
   function selectTheme(value: Theme) {
     theme = value;
     try {
+      // localStorageにテーマの選択を保存する。
       localStorage.setItem(themeKey, value);
     } catch (error) {
       console.error('Could not save theme preference:', error);
     }
   }
 
+  // キーボードによるテーマメニューの展開
   async function openThemesWithKeyboard(event: KeyboardEvent) {
     if (event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -55,6 +65,7 @@
     submenu?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
   }
 
+  // キーボードによるテーマメニューの格納
   function closeThemesWithKeyboard(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'Escape') return;
     event.preventDefault();
@@ -63,20 +74,28 @@
   }
 </script>
 
+<!-- ナビゲーションメニュー -->
 <nav aria-label="メインナビゲーション">
-  <button class="item selected" aria-label="デック一覧" aria-current="page" title="デック一覧" onclick={onlist}>
-    <span class="icon"><Columns3 size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
+  <!-- ナビゲーションメニュー上部 -->
+  <!-- デック一覧ボタン -->
+  <button type="button" class="item selected" aria-label="デック一覧" aria-current="page" title="デック一覧" onclick={onlist}>
+    <Columns3 size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
-  <button class="item" aria-label="デック追加" title="デック追加" onclick={onadd} disabled={busy}>
-    <span class="icon"><Plus size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
+  <!-- デック追加ボタン -->
+  <button type="button" class="item" aria-label="デック追加" title="デック追加" onclick={onadd} disabled={busy}>
+    <Plus size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
+  <!-- フィード更新ボタン -->
   <button type="button" class="item" aria-label={refreshLabel} title={refreshLabel}
     aria-busy={refreshing} onclick={onrefresh} disabled={busy || refreshing || !canRefresh}>
-    <span class="icon"><RotateCw size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
+    <RotateCw size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
+  <!-- ナビゲーションメニュー下部 -->
+  <!-- 設定ボタン -->
   <button type="button" class="item settings" aria-label="設定" title="設定" popovertarget="app-settings">
-    <span class="icon"><Settings size="var(--icon-size)" strokeWidth={2} aria-hidden="true" /></span>
+    <Settings size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
+  <!-- 設定メニュー -->
   <div id="app-settings" class="settings-menu" popover="auto" role="group" aria-label="設定"
     ontoggle={(event) => { if (event.newState === 'closed') showThemes = false; }}>
     <div class="theme-row">
@@ -101,6 +120,7 @@
 </nav>
 
 <style>
+  /* ナビゲーションメニュー */
   nav {
     display: flex;
     flex-direction: column;
@@ -111,9 +131,10 @@
     overflow: hidden;
     background: var(--color-nav-surface);
   }
+  /* ナビゲーションメニューのボタン */
   .item {
-    display: flex;
-    align-items: center;
+    display: grid;
+    place-items: center;
     flex-shrink: 0;
     height: var(--nav-item-height);
     margin-inline: var(--space-1);
@@ -124,14 +145,15 @@
     color: var(--color-text);
     transition: background-color var(--motion-fast) var(--motion-easing);
   }
-  .settings { margin-top: auto; }
-  .settings:has(+ :popover-open) { background: var(--color-selected); }
-  .selected { background: var(--color-selected); color: var(--color-selected-text); }
   .item:hover:enabled { background: var(--color-control-hover); }
   .item:active:enabled { background: var(--color-control-pressed); }
   .item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   .item:disabled { color: var(--color-muted); cursor: not-allowed; }
-  .icon { display: grid; place-items: center; flex: 0 0 calc(var(--nav-rail-width) - 2 * var(--space-1)); }
+  .selected { background: var(--color-selected); color: var(--color-selected-text); }
+  /* 設定ボタン */
+  .settings { margin-top: auto; }
+  .settings:has(+ :popover-open) { background: var(--color-selected); }
+  /* 設定メニュー */
   .settings-menu, .theme-menu {
     min-width: 104px;
     padding: var(--space-1);

@@ -41,13 +41,17 @@
   });
 </script>
 
+<!-- デフォルトのコンテキストメニューを無効化 -->
 <svelte:window oncontextmenu={(event) => event.preventDefault()} />
-
+<!-- アプリケーション全体 -->
 <div class="app-shell">
+  <!-- タイトルバー -->
   <TitleBar />
+  <!-- メインワークスペース -->
   <div class="workspace">
     <DeckWorkspace refreshing={refreshStatus?.refreshing ?? false} />
   </div>
+  <!-- ステータスバー -->
   <StatusBar status={refreshStatus} />
 </div>
 
@@ -59,7 +63,6 @@
     background: var(--color-surface);
     color: var(--color-text);
   }
-
   .workspace {
     display: grid;
     grid-template-columns: var(--nav-rail-width) minmax(0, 1fr);
