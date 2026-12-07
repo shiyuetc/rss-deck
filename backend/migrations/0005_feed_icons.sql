@@ -1,3 +1,0 @@
-ALTER TABLE feeds ADD COLUMN icon_url TEXT;
-ALTER TABLE feeds ADD COLUMN icon_data TEXT;
-ALTER TABLE feeds ADD COLUMN icon_checked_at INTEGER;

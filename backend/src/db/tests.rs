@@ -34,7 +34,7 @@ fn initializes_file_and_connection_settings() {
             )?;
             assert_eq!(
                 (version, foreign_keys, timeout, synchronous, tables),
-                (7, 1, 5000, 2, 5)
+                (5, 1, 5000, 2, 5)
             );
             assert_eq!(journal, "wal");
             Ok(())

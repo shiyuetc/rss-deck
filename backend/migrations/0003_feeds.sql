@@ -1,6 +1,16 @@
 CREATE TABLE feeds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    url TEXT NOT NULL UNIQUE
+    url TEXT NOT NULL UNIQUE,
+    title TEXT,
+    description TEXT,
+    site_url TEXT,
+    last_fetched_at TEXT,
+    icon_url TEXT,
+    icon_data TEXT,
+    icon_checked_at INTEGER,
+    icon_site_key TEXT REFERENCES site_icons(site_key),
+    http_etag TEXT,
+    http_last_modified TEXT
 );
 
 CREATE TABLE deck_feeds (

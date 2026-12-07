@@ -28,15 +28,7 @@ pub(super) const MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 5,
-        sql: include_str!("../../migrations/0005_feed_icons.sql"),
-    },
-    Migration {
-        version: 6,
-        sql: include_str!("../../migrations/0006_site_icons.sql"),
-    },
-    Migration {
-        version: 7,
-        sql: include_str!("../../migrations/0007_feed_http_validators.sql"),
+        sql: include_str!("../../migrations/0005_site_icons.sql"),
     },
 ];
 
