@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+  import { listen } from '@tauri-apps/api/event';
+  import type { UnlistenFn } from '@tauri-apps/api/event';
   import TitleBar from './components/TitleBar.svelte';
   import DeckWorkspace from './components/DeckWorkspace.svelte';
-  import StatusBar, { type RefreshStatus } from './components/StatusBar.svelte';
+  import StatusBar from './components/StatusBar.svelte';
+  import type { RefreshStatus } from './types/refresh';
 
   let refreshStatus = $state<RefreshStatus | null>(null);
 

@@ -1,18 +1,7 @@
-<script module lang="ts">
-  export type RefreshStatus = {
-    refreshing: boolean;
-    completed: number;
-    total: number;
-    failed: number;
-    error: boolean;
-    last_updated_at: number | null;
-    next_update_at: number | null;
-  };
-</script>
-
 <script lang="ts">
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
+  import type { RefreshStatus } from '../types/refresh';
 
   // 親コンポーネントから受け取るプロパティ
   let { status }: { status: RefreshStatus | null } = $props();

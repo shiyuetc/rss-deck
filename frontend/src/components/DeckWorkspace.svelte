@@ -6,15 +6,15 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Rss from '@lucide/svelte/icons/rss';
   import { invoke } from '@tauri-apps/api/core';
-  import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+  import { listen } from '@tauri-apps/api/event';
+  import type { UnlistenFn } from '@tauri-apps/api/event';
   import Navigation from './Navigation.svelte';
+  import type { Article, DeckArticles } from '../types/article';
+  import type { Deck } from '../types/deck';
+  import type { Feed } from '../types/feed';
+  import type { RefreshResult } from '../types/refresh';
 
   let { refreshing }: { refreshing: boolean } = $props();
-  type Deck = { id: number; name: string };
-  type Feed = { id: number; url: string };
-  type Article = { deck_id: number; id: number; feed_id: number; feed_title: string; title: string | null; summary: string | null; date: string | null; url: string | null };
-  type DeckArticles = { articles: Article[]; feed_icons: Record<number, string> };
-  type RefreshResult = { status: 'saved' | 'unregistered' } | { status: 'failed'; message: string };
   const maxDeckNameLength = 20;
   const articleDateTime = new Intl.DateTimeFormat('ja-JP', {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
