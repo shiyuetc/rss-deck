@@ -4,6 +4,8 @@ use crate::db::{Database, DatabaseError};
 use rusqlite::{params, TransactionBehavior};
 use serde::Serialize;
 
+const MAX_DECKS: i64 = 6;
+
 #[derive(Debug, Serialize)]
 pub struct Deck {
     pub id: i64,
@@ -14,6 +16,8 @@ pub struct Deck {
 pub enum DeckError {
     #[error("デック名は1〜20文字で入力してください。")]
     InvalidName,
+    #[error("デックは最大{MAX_DECKS}件まで登録できます。")]
+    LimitReached,
     #[error("デックが見つかりません。一覧を再読み込みしてください。")]
     NotFound,
     #[error("デック一覧が変更されています。再読み込みしてから並び替えてください。")]
@@ -48,13 +52,19 @@ pub async fn list(db: &Database) -> Result<Vec<Deck>, DeckError> {
 
 pub async fn create(db: &Database, name: String) -> Result<(), DeckError> {
     let name = validate_name(name)?;
-    db.with_connection(move |connection| {
-        connection.execute(
-            "INSERT INTO decks(name, sort_order) SELECT ?1, COALESCE(MAX(sort_order), -1) + 1 FROM decks",
-            [name],
-        )?;
-        Ok(())
-    }).await?;
+    let inserted = db
+        .with_connection(move |connection| {
+            Ok(connection.execute(
+                "INSERT INTO decks(name, sort_order)
+                 SELECT ?1, COALESCE(MAX(sort_order), -1) + 1 FROM decks
+                 HAVING COUNT(*) < ?2",
+                params![name, MAX_DECKS],
+            )?)
+        })
+        .await?;
+    if inserted == 0 {
+        return Err(DeckError::LimitReached);
+    }
     Ok(())
 }
 

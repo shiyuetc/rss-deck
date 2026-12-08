@@ -395,7 +395,7 @@
 
 <svelte:window onblur={stopDrag} />
 <Navigation onadd={() => void open('create')} onlist={focusList} onrefresh={refreshArticles}
-  busy={busy || !loaded} canRefresh={decks.length > 0} {refreshing} />
+  busy={busy || !loaded} deckCount={decks.length} {refreshing} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
   {#if refreshError}<div class="notice" role="alert">{refreshError}</div>{/if}
   {#if articleError}<div class="notice" role="alert">{articleError} <button onclick={load} disabled={busy}>再読み込み</button></div>{/if}

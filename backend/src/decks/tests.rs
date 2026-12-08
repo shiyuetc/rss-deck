@@ -51,6 +51,29 @@ fn crud_order_and_persistence() {
 }
 
 #[test]
+fn deck_limit_blocks_creation_until_a_deck_is_deleted() {
+    let directory = tempfile::tempdir().unwrap();
+    block_on(async {
+        let db = Database::open(directory.path().into()).await.unwrap();
+        for number in 1..=6 {
+            create(&db, format!("デック{number}")).await.unwrap();
+        }
+        assert!(matches!(
+            create(&db, "追加".into()).await,
+            Err(DeckError::LimitReached)
+        ));
+        let decks = list(&db).await.unwrap();
+        assert_eq!(decks.len(), 6);
+
+        delete(&db, decks[0].id).await.unwrap();
+        create(&db, "追加".into()).await.unwrap();
+        let decks = list(&db).await.unwrap();
+        assert_eq!(decks.len(), 6);
+        assert_eq!(decks[5].name, "追加");
+    });
+}
+
+#[test]
 fn invalid_input_and_stale_order_leave_data_unchanged() {
     let directory = tempfile::tempdir().unwrap();
     block_on(async {

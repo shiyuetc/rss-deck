@@ -8,14 +8,18 @@
   import Settings from '@lucide/svelte/icons/settings';
 
   // 親コンポーネントから受け取るプロパティ
-  let { onadd, onlist, onrefresh, busy = false, canRefresh, refreshing }: {
+  let { onadd, onlist, onrefresh, busy = false, deckCount, refreshing }: {
     onadd: () => void;
     onlist: () => void;
     onrefresh: () => void;
     busy?: boolean;
-    canRefresh: boolean;
+    deckCount: number;
     refreshing: boolean;
   } = $props();
+
+  const maxDecks = 6;
+  const deckLimitReached = $derived(deckCount >= maxDecks);
+  const addTitle = $derived(deckLimitReached ? `デックは最大${maxDecks}件まで登録できます。` : 'デック追加');
 
   // フィード更新ボタンの表示ラベル
   const refreshLabel = $derived(refreshing ? 'フィードを更新中' : 'フィードを更新');
@@ -82,12 +86,13 @@
     <Columns3 size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
   <!-- デック追加ボタン -->
-  <button type="button" class="item" aria-label="デック追加" title="デック追加" onclick={onadd} disabled={busy}>
+  <button type="button" class="item" aria-label="デック追加" title={addTitle}
+    onclick={onadd} disabled={busy || deckLimitReached}>
     <Plus size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
   <!-- フィード更新ボタン -->
   <button type="button" class="item" aria-label={refreshLabel} title={refreshLabel}
-    aria-busy={refreshing} onclick={onrefresh} disabled={busy || refreshing || !canRefresh}>
+    aria-busy={refreshing} onclick={onrefresh} disabled={busy || refreshing || deckCount === 0}>
     <RotateCw size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
   <!-- ナビゲーションメニュー下部 -->
