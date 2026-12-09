@@ -10,6 +10,7 @@
   import type { UnlistenFn } from '@tauri-apps/api/event';
   import Navigation from './Navigation.svelte';
   import Button from './ui/Button.svelte';
+  import TextInput from './ui/TextInput.svelte';
   import type { Article, DeckArticles } from '../types/article';
   import type { Deck } from '../types/deck';
   import type { Feed } from '../types/feed';
@@ -517,7 +518,8 @@
     <form onsubmit={addFeed}>
       <label for="feed-url">フィード URL</label>
       <div class="feed-row">
-        <input bind:this={feedInput} id="feed-url" bind:value={feedUrl} inputmode="url" required disabled={busy || !feedsLoaded} autocomplete="off" />
+        <TextInput bind:element={feedInput} id="feed-url" bind:value={feedUrl} inputmode="url"
+          required disabled={busy || !feedsLoaded} autocomplete="off" />
         <Button type="submit" variant="primary" disabled={busy || !feedsLoaded}>登録</Button>
       </div>
     </form>
@@ -548,7 +550,7 @@
         <p class="confirmation">「{target?.name}」を削除します。この操作は取り消せません。</p>
       {:else}
         <label for="deck-name">デック名</label>
-        <input bind:this={input} id="deck-name" bind:value={name} oninput={limitDeckName}
+        <TextInput bind:element={input} id="deck-name" bind:value={name} oninput={limitDeckName}
           oncompositionend={limitDeckName} required disabled={busy} autocomplete="off" aria-describedby="name-hint" />
         <small id="name-hint">1〜{maxDeckNameLength}文字</small>
       {/if}
@@ -594,8 +596,7 @@
   button:where(:not(.deck-handle)):active:enabled { background: var(--color-control-pressed); }
   button:disabled { color: var(--color-muted); opacity: 0.55; }
   .deck-handle, .deck-menu-trigger, .article-dialog-header button { min-height: 32px; }
-  input { font: inherit; color: inherit; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .deck {
     position: relative;
     display: grid;
@@ -722,7 +723,6 @@
   form { display: grid; gap: var(--space-2); }
   label, small { font-size: 12px; }
   small { color: var(--color-muted); }
-  input { width: 100%; min-width: 0; padding: var(--space-2); border: 1px solid var(--color-muted); border-radius: var(--radius-control); background: var(--color-surface); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
   :is(.dialog-actions, .feed-row, .empty) > :global(button) { padding-inline: var(--space-3); font-weight: 600; }
   .confirmation, .error { font-size: 13px; overflow-wrap: anywhere; margin: 0; }
