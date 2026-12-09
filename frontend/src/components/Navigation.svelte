@@ -7,13 +7,12 @@
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Settings from '@lucide/svelte/icons/settings';
   import { deckStore } from '../stores/deck.svelte';
+  import { refreshStore } from '../stores/refresh.svelte';
 
   // 親コンポーネントから受け取るプロパティ
-  let { onlist, onrefresh, busy = false, refreshing }: {
+  let { onlist, busy = false }: {
     onlist: () => void;
-    onrefresh: () => void;
     busy?: boolean;
-    refreshing: boolean;
   } = $props();
 
   const maxDecks = 6;
@@ -22,6 +21,7 @@
   const addTitle = $derived(deckLimitReached ? `デックは最大${maxDecks}件まで登録できます。` : 'デック追加');
 
   // フィード更新ボタンの表示ラベル
+  const refreshing = $derived(refreshStore.status?.refreshing ?? false);
   const refreshLabel = $derived(refreshing ? 'フィードを更新中' : 'フィードを更新');
 
   // テーマ設定
@@ -92,7 +92,7 @@
   </button>
   <!-- フィード更新ボタン -->
   <button type="button" class="item" aria-label={refreshLabel} title={refreshLabel}
-    aria-busy={refreshing} onclick={onrefresh} disabled={busy || refreshing || deckCount === 0}>
+    aria-busy={refreshing} onclick={refreshStore.refresh} disabled={busy || refreshing || deckCount === 0}>
     <RotateCw size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
   <!-- ナビゲーションメニュー下部 -->

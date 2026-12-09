@@ -6,17 +6,15 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Rss from '@lucide/svelte/icons/rss';
   import { invoke } from '@tauri-apps/api/core';
-  import { listen } from '@tauri-apps/api/event';
-  import type { UnlistenFn } from '@tauri-apps/api/event';
   import Button from './ui/Button.svelte';
   import TextInput from './ui/TextInput.svelte';
   import { deckStore, type DeckLoadResult } from '../stores/deck.svelte';
+  import { refreshStore } from '../stores/refresh.svelte';
   import type { Article, DeckArticles } from '../types/article';
   import type { Deck } from '../types/deck';
   import type { Feed } from '../types/feed';
   import type { RefreshResult } from '../types/refresh';
 
-  let { refreshing }: { refreshing: boolean } = $props();
   const maxDeckNameLength = 20;
   const articleDateTime = new Intl.DateTimeFormat('ja-JP', {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -25,9 +23,9 @@
   let articles = $state(new Map<number, Article[]>());
   let feedIcons = $state<Record<number, string>>({});
   let brokenFeedIcons = $state<Record<number, string>>({});
-  let refreshError = $state('');
   let articleError = $state('');
-  let busy = $state(true);
+  let workspaceBusy = $state(true);
+  const busy = $derived(workspaceBusy || refreshStore.manualPending);
   let loaded = $state(false);
   let error = $state('');
   let dialogError = $state('');
@@ -48,6 +46,9 @@
   let opener: HTMLElement | null = null;
   let mounted = true;
   let articleRequest = 0;
+  let initialLoad: Promise<void> | undefined;
+  let lastRequestedRefresh: readonly RefreshResult[] | null = null;
+  let reloadRunning = false;
   let draggedIndex = $state<number | null>(null);
   let dropSlot = $state<number | null>(null);
   let pendingDrag: { pointerId: number; index: number; x: number; y: number } | null = null;
@@ -60,7 +61,7 @@
   const isArticleUrl = (url: string | null) => url !== null && /^https?:\/\//i.test(url);
 
   async function load(result?: DeckLoadResult) {
-    busy = true;
+    workspaceBusy = true;
     error = '';
     try {
       const outcome = result ?? await deckStore.loadDecks();
@@ -71,28 +72,18 @@
       }
     } catch (reason) {
       if (mounted) { error = message(reason); loaded = false; }
-    } finally { if (mounted) busy = false; }
+    } finally { if (mounted) workspaceBusy = false; }
   }
 
-  onMount(() => {
-    let unlisten: UnlistenFn | undefined;
-    async function initialize() {
-      try {
-        const unsubscribe = await listen<RefreshResult[]>('feeds-refreshed', ({ payload }) => {
-          if (mounted) void applyRefreshResults(payload);
-        });
-        if (!mounted) {
-          unsubscribe();
-          return;
-        }
-        unlisten = unsubscribe;
-      } catch (reason) {
-        console.error('自動更新の通知を登録できませんでした。', reason);
-      }
-      if (mounted) await load();
-    }
-    void initialize();
-    return () => { mounted = false; unlisten?.(); stopDrag(); };
+  onMount(() => () => { mounted = false; stopDrag(); });
+
+  $effect(() => {
+    if (!refreshStore.ready) return;
+    const results = refreshStore.results;
+    untrack(() => {
+      initialLoad ??= load();
+      if (results && results !== lastRequestedRefresh && !reloadRunning) void reloadRefreshedArticles();
+    });
   });
 
   function summaryText(html: string | null) {
@@ -124,6 +115,8 @@
 
   async function loadArticles() {
     const request = ++articleRequest;
+    const results = refreshStore.results;
+    lastRequestedRefresh = results;
     articleError = '';
     try {
       const { articles: rows, feed_icons } = await invoke<DeckArticles>('list_deck_articles');
@@ -140,29 +133,21 @@
       }
     } catch (reason) {
       if (mounted && request === articleRequest) articleError = message(reason);
+    } finally {
+      if (mounted && request === articleRequest) refreshStore.finishArticleReload(results);
     }
   }
 
-  async function applyRefreshResults(results: RefreshResult[]) {
-    const failures = results.filter(result => result.status === 'failed');
-    const errors = [...new Set(failures.map(result => result.message))];
-    refreshError = failures.length > 0
-      ? `${failures.length}件のフィードを更新できませんでした。${errors.join(' ')}`
-      : '';
-    await loadArticles();
-  }
-
-  export async function refreshArticles() {
-    if (busy || refreshing || !loaded || decks.length === 0) return;
-    busy = true;
-    refreshError = '';
+  async function reloadRefreshedArticles() {
+    reloadRunning = true;
     try {
-      const results = await invoke<RefreshResult[]>('refresh_feeds');
-      await applyRefreshResults(results);
-    } catch (reason) {
-      refreshError = message(reason);
+      // 初回の記事取得が最新の更新結果を反映済みなら、再取得は不要。
+      await initialLoad;
+      while (mounted && refreshStore.results && refreshStore.results !== lastRequestedRefresh) {
+        await loadArticles();
+      }
     } finally {
-      busy = false;
+      reloadRunning = false;
     }
   }
 
@@ -211,7 +196,7 @@
 
   async function loadFeeds() {
     if (busy || !target) return;
-    busy = true;
+    workspaceBusy = true;
     dialogError = '';
     try {
       feeds = await invoke<Feed[]>('list_deck_feeds', { deckId: target.id });
@@ -219,14 +204,14 @@
     } catch (reason) {
       dialogError = message(reason);
     } finally {
-      busy = false;
+      workspaceBusy = false;
     }
   }
 
   async function addFeed(event: SubmitEvent) {
     event.preventDefault();
     if (busy || !feedsLoaded || !target) return;
-    busy = true;
+    workspaceBusy = true;
     dialogError = '';
     try {
       const feed = await invoke<Feed>('add_deck_feed', { deckId: target.id, url: feedUrl });
@@ -238,7 +223,7 @@
     } catch (reason) {
       dialogError = message(reason);
     } finally {
-      busy = false;
+      workspaceBusy = false;
       await tick();
       feedInput?.focus();
     }
@@ -246,7 +231,7 @@
 
   async function removeFeed(feedId: number) {
     if (busy || !target) return;
-    busy = true;
+    workspaceBusy = true;
     dialogError = '';
     try {
       await invoke('remove_deck_feed', { deckId: target.id, feedId });
@@ -255,7 +240,7 @@
     } catch (reason) {
       dialogError = message(reason);
     } finally {
-      busy = false;
+      workspaceBusy = false;
       await tick();
       feedInput?.focus();
     }
@@ -279,7 +264,7 @@
       dialogError = `デック名は1〜${maxDeckNameLength}文字で入力してください。`;
       return;
     }
-    busy = true;
+    workspaceBusy = true;
     dialogError = '';
     let result: DeckLoadResult | undefined;
     try {
@@ -288,7 +273,7 @@
       else await invoke('delete_deck', { id: target!.id });
     } catch (reason) {
       dialogError = message(reason);
-      busy = false;
+      workspaceBusy = false;
       return;
     }
     // A failed refresh must not leave a successful mutation looking retryable.
@@ -302,7 +287,7 @@
     const [id] = ids.splice(index, 1);
     const name = decks[index].name;
     ids.splice(destination, 0, id);
-    busy = true;
+    workspaceBusy = true;
     error = '';
     reorderNotice = '';
     try {
@@ -312,7 +297,7 @@
     } catch (reason) {
       error = message(reason);
       loaded = false;
-      busy = false;
+      workspaceBusy = false;
     }
   }
 
@@ -406,7 +391,7 @@
 
 <svelte:window onblur={stopDrag} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
-  {#if refreshError}<div class="notice" role="alert">{refreshError}</div>{/if}
+  {#if refreshStore.error}<div class="notice" role="alert">{refreshStore.error}</div>{/if}
   {#if articleError}<div class="notice" role="alert">{articleError} <Button onclick={() => load()} disabled={busy}>再読み込み</Button></div>{/if}
   {#if articleListLinkError}<div class="notice" role="alert">{articleListLinkError}</div>{/if}
   {#if error}

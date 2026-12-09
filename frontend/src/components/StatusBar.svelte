@@ -1,10 +1,9 @@
 <script lang="ts">
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
-  import type { RefreshStatus } from '../types/refresh';
+  import { refreshStore } from '../stores/refresh.svelte';
 
-  // 親コンポーネントから受け取るプロパティ
-  let { status }: { status: RefreshStatus | null } = $props();
+  const status = $derived(refreshStore.status);
   // 更新時刻の表示フォーマット（HH:mm:ss）
   const clock = new Intl.DateTimeFormat('ja-JP', {
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
