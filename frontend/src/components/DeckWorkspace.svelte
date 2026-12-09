@@ -8,7 +8,6 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import type { UnlistenFn } from '@tauri-apps/api/event';
-  import Navigation from './Navigation.svelte';
   import Button from './ui/Button.svelte';
   import TextInput from './ui/TextInput.svelte';
   import { deckStore, type DeckLoadResult } from '../stores/deck.svelte';
@@ -153,7 +152,7 @@
     await loadArticles();
   }
 
-  async function refreshArticles() {
+  export async function refreshArticles() {
     if (busy || refreshing || !loaded || decks.length === 0) return;
     busy = true;
     refreshError = '';
@@ -167,7 +166,9 @@
     }
   }
 
-  function focusList() { deckList?.focus(); }
+  export function focusList() { deckList?.focus(); }
+
+  export function canUseDeckActions() { return loaded && !busy; }
 
   $effect(() => {
     if (!deckStore.additionRequested) return;
@@ -404,7 +405,6 @@
 </script>
 
 <svelte:window onblur={stopDrag} />
-<Navigation onlist={focusList} onrefresh={refreshArticles} busy={busy || !loaded} {refreshing} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
   {#if refreshError}<div class="notice" role="alert">{refreshError}</div>{/if}
   {#if articleError}<div class="notice" role="alert">{articleError} <Button onclick={() => load()} disabled={busy}>再読み込み</Button></div>{/if}

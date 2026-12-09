@@ -4,11 +4,14 @@
   import { listen } from '@tauri-apps/api/event';
   import type { UnlistenFn } from '@tauri-apps/api/event';
   import TitleBar from './components/TitleBar.svelte';
+  import Navigation from './components/Navigation.svelte';
   import DeckWorkspace from './components/DeckWorkspace.svelte';
   import StatusBar from './components/StatusBar.svelte';
   import type { RefreshStatus } from './types/refresh';
 
   let refreshStatus = $state<RefreshStatus | null>(null);
+  let deckWorkspace = $state<ReturnType<typeof DeckWorkspace>>();
+  const refreshing = $derived(refreshStatus?.refreshing ?? false);
 
   onMount(() => {
     let disposed = false;
@@ -51,7 +54,9 @@
   <TitleBar />
   <!-- メインワークスペース -->
   <div class="workspace">
-    <DeckWorkspace refreshing={refreshStatus?.refreshing ?? false} />
+    <Navigation onlist={() => deckWorkspace?.focusList()} onrefresh={() => deckWorkspace?.refreshArticles()}
+      busy={!deckWorkspace?.canUseDeckActions()} {refreshing} />
+    <DeckWorkspace bind:this={deckWorkspace} {refreshing} />
   </div>
   <!-- ステータスバー -->
   <StatusBar status={refreshStatus} />
