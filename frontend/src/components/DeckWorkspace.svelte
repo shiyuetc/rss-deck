@@ -9,6 +9,7 @@
   import { listen } from '@tauri-apps/api/event';
   import type { UnlistenFn } from '@tauri-apps/api/event';
   import Navigation from './Navigation.svelte';
+  import Button from './ui/Button.svelte';
   import type { Article, DeckArticles } from '../types/article';
   import type { Deck } from '../types/deck';
   import type { Feed } from '../types/feed';
@@ -398,10 +399,10 @@
   busy={busy || !loaded} deckCount={decks.length} {refreshing} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
   {#if refreshError}<div class="notice" role="alert">{refreshError}</div>{/if}
-  {#if articleError}<div class="notice" role="alert">{articleError} <button onclick={load} disabled={busy}>再読み込み</button></div>{/if}
+  {#if articleError}<div class="notice" role="alert">{articleError} <Button onclick={load} disabled={busy}>再読み込み</Button></div>{/if}
   {#if articleListLinkError}<div class="notice" role="alert">{articleListLinkError}</div>{/if}
   {#if error}
-    <div class="notice" role="alert">{error} <button onclick={load} disabled={busy}>再読み込み</button></div>
+    <div class="notice" role="alert">{error} <Button onclick={load} disabled={busy}>再読み込み</Button></div>
   {/if}
   <span id="deck-reorder-hint" class="visually-hidden">ハンドルをドラッグするか、フォーカスして左右の矢印キーで移動できます。</span>
   <span class="visually-hidden" role="status">{reorderNotice}</span>
@@ -411,10 +412,7 @@
     {:else if loaded && decks.length === 0}
       <div class="empty">
         <p>デックがありません</p>
-        <button type="button" class="primary" onclick={() => open('create')} disabled={busy}>
-          <Plus size={14} aria-hidden="true" />
-          デックを追加
-        </button>
+        <Button variant="primary" onclick={() => open('create')} disabled={busy}><Plus size={14} aria-hidden="true" />デックを追加</Button>
       </div>
     {/if}
     {#each decks as deck, index (deck.id)}
@@ -520,14 +518,14 @@
       <label for="feed-url">フィード URL</label>
       <div class="feed-row">
         <input bind:this={feedInput} id="feed-url" bind:value={feedUrl} inputmode="url" required disabled={busy || !feedsLoaded} autocomplete="off" />
-        <button type="submit" class="primary" disabled={busy || !feedsLoaded}>登録</button>
+        <Button type="submit" variant="primary" disabled={busy || !feedsLoaded}>登録</Button>
       </div>
     </form>
     {#if dialogError}<p class="error feed-status" role="alert">{dialogError}</p>{/if}
     {#if !feedsLoaded && busy}
       <p class="feed-status" role="status">読み込み中…</p>
     {:else if !feedsLoaded}
-      <button type="button" onclick={loadFeeds}>再読み込み</button>
+      <Button onclick={loadFeeds}>再読み込み</Button>
     {:else if feeds.length === 0}
       <p class="feed-status">登録済みのフィードはありません</p>
     {:else}
@@ -535,13 +533,13 @@
         {#each feeds as feed (feed.id)}
           <li class="feed-row">
             <span>{feed.url}</span>
-            <button type="button" disabled={busy} aria-label={`${feed.url}の登録を解除`} onclick={() => removeFeed(feed.id)}>解除</button>
+            <Button disabled={busy} aria-label={`${feed.url}の登録を解除`} onclick={() => removeFeed(feed.id)}>解除</Button>
           </li>
         {/each}
       </ul>
     {/if}
     <div class="dialog-actions">
-      <button type="button" disabled={busy} onclick={() => dialog.close()}>閉じる</button>
+      <Button disabled={busy} onclick={() => dialog.close()}>閉じる</Button>
     </div>
   {:else}
     <form onsubmit={submit}>
@@ -556,8 +554,10 @@
       {/if}
       {#if dialogError}<p class="error" role="alert">{dialogError}</p>{/if}
       <div class="dialog-actions">
-        <button type="button" disabled={busy} onclick={() => dialog.close()}>キャンセル</button>
-        <button class:danger={mode === 'delete'} class:primary={mode !== 'delete'} type="submit" disabled={busy}>{busy ? '処理中…' : mode === 'delete' ? '削除' : mode === 'create' ? '追加' : '保存'}</button>
+        <Button disabled={busy} onclick={() => dialog.close()}>キャンセル</Button>
+        <Button type="submit" variant={mode === 'delete' ? 'danger' : 'primary'} disabled={busy}>
+          {busy ? '処理中…' : mode === 'delete' ? '削除' : mode === 'create' ? '追加' : '保存'}
+        </Button>
       </div>
     </form>
   {/if}
@@ -582,20 +582,19 @@
   main, .article-list {
     scrollbar-width: thin;
   }
-  button, input { font: inherit; color: inherit; }
   button {
+    color: inherit;
     border: 0;
     border-radius: var(--radius-control);
     background: transparent;
-    padding: var(--space-1) var(--space-2);
-    min-height: 32px;
-    font-size: 13px;
-    line-height: 1.4;
+    padding: 0;
     transition: background-color var(--motion-fast) var(--motion-easing);
   }
-  button:where(:not(.deck-handle)):hover:enabled { background: var(--color-control-hover); }
+  button:where(:not(.deck-handle, .article-trigger)):hover:enabled { background: var(--color-control-hover); }
   button:where(:not(.deck-handle)):active:enabled { background: var(--color-control-pressed); }
   button:disabled { color: var(--color-muted); opacity: 0.55; }
+  .deck-handle, .deck-menu-trigger, .article-dialog-header button { min-height: 32px; }
+  input { font: inherit; color: inherit; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .deck {
     position: relative;
@@ -617,7 +616,7 @@
   }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--space-2); }
   .deck > header h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .deck-handle { display: grid; place-items: center; flex: 0 0 24px; padding: 0; color: var(--color-muted); }
+  .deck-handle { display: grid; place-items: center; flex: 0 0 24px; color: var(--color-muted); }
   .deck-handle.reorderable { cursor: grab; user-select: none; touch-action: none; }
   .deck.dragged .deck-handle { cursor: grabbing; }
   .deck.dragged { opacity: .55; }
@@ -633,7 +632,7 @@
   .deck.drop-before::after { inset-inline-start: 0; }
   .deck.drop-after::after { inset-inline-end: 0; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .deck-menu-trigger { display: grid; place-items: center; width: 32px; flex: 0 0 32px; padding: 0; }
+  .deck-menu-trigger { display: grid; place-items: center; width: 32px; flex: 0 0 32px; }
   .deck-menu-trigger:has(+ :popover-open) { background: var(--color-selected); }
   .deck-menu {
     inset: auto;
@@ -658,18 +657,19 @@
   }
   .deck-menu button {
     min-height: var(--menu-item-height);
-    padding-block: 0;
+    padding-inline: var(--space-2);
+    font-size: 13px;
+    line-height: 1.4;
     text-align: start;
   }
   .deck-menu .delete-action { color: var(--color-danger-text); }
   .empty { color: var(--color-muted); padding: var(--space-3); max-width: 100%; }
-  .empty button { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .empty > :global(button) { display: inline-flex; align-items: center; gap: var(--space-1); }
   .notice { padding: var(--space-3); font-size: 13px; overflow-wrap: anywhere; }
   .article-list { list-style: none; margin: 0; padding: 0 0 var(--space-3); overflow-wrap: anywhere; overflow-y: auto; }
   .article-row { position: relative; padding: var(--space-3); line-height: 1.4; }
   .article-row:hover { background: var(--color-control-hover); }
-  .article-trigger { position: absolute; inset: 0; min-height: 0; border-radius: 0; padding: 0; cursor: pointer; }
-  .article-trigger:hover:enabled { background: transparent; }
+  .article-trigger { position: absolute; inset: 0; min-height: 0; border-radius: 0; cursor: pointer; }
   .article-trigger:focus-visible { outline-offset: -2px; }
   .article-list li + li { border-top: 1px solid var(--color-control-pressed); }
   .article-title { font-size: 14px; font-weight: 700; margin: var(--space-2) 0 0; }
@@ -696,7 +696,7 @@
   .article-dialog { width: 640px; overflow-wrap: anywhere; }
   .article-dialog-header { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
   .article-dialog h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; }
-  .article-dialog-header button { display: grid; place-items: center; width: 32px; padding: 0; }
+  .article-dialog-header button { display: grid; place-items: center; width: 32px; }
   .article-dialog-header svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
   .article-dialog .article-meta { flex: 1; min-width: 0; padding-block: var(--space-1); }
   .article-dialog .article-source { white-space: normal; }
@@ -724,17 +724,7 @@
   small { color: var(--color-muted); }
   input { width: 100%; min-width: 0; padding: var(--space-2); border: 1px solid var(--color-muted); border-radius: var(--radius-control); background: var(--color-surface); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
-  :is(.dialog-actions, .feed-row, .empty) button { padding-inline: var(--space-3); font-weight: 600; }
-  .primary {
-    background: var(--color-primary);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%);
-  }
-  .primary:enabled { color: var(--color-on-primary); }
-  .primary:hover:enabled { background: var(--color-primary-hover); }
-  .primary:active:enabled { background: var(--color-primary-pressed); }
-  .primary:disabled { background: var(--color-selected); box-shadow: none; }
-  .danger { background: var(--color-close-hover); color: var(--color-on-danger); }
-  .danger:hover:enabled { background: var(--color-close-pressed); }
+  :is(.dialog-actions, .feed-row, .empty) > :global(button) { padding-inline: var(--space-3); font-weight: 600; }
   .confirmation, .error { font-size: 13px; overflow-wrap: anywhere; margin: 0; }
   .error { color: var(--color-danger-text); }
   .feed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
