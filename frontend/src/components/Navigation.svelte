@@ -6,18 +6,18 @@
   import Plus from '@lucide/svelte/icons/plus';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Settings from '@lucide/svelte/icons/settings';
+  import { deckStore } from '../stores/deck.svelte';
 
   // 親コンポーネントから受け取るプロパティ
-  let { onadd, onlist, onrefresh, busy = false, deckCount, refreshing }: {
-    onadd: () => void;
+  let { onlist, onrefresh, busy = false, refreshing }: {
     onlist: () => void;
     onrefresh: () => void;
     busy?: boolean;
-    deckCount: number;
     refreshing: boolean;
   } = $props();
 
   const maxDecks = 6;
+  const deckCount = $derived(deckStore.decks.length);
   const deckLimitReached = $derived(deckCount >= maxDecks);
   const addTitle = $derived(deckLimitReached ? `デックは最大${maxDecks}件まで登録できます。` : 'デック追加');
 
@@ -87,7 +87,7 @@
   </button>
   <!-- デック追加ボタン -->
   <button type="button" class="item" aria-label="デック追加" title={addTitle}
-    onclick={onadd} disabled={busy || deckLimitReached}>
+    onclick={deckStore.requestAddition} disabled={busy || deckLimitReached}>
     <Plus size="var(--icon-size)" strokeWidth={2} aria-hidden="true" />
   </button>
   <!-- フィード更新ボタン -->

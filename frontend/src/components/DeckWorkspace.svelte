@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -11,6 +11,7 @@
   import Navigation from './Navigation.svelte';
   import Button from './ui/Button.svelte';
   import TextInput from './ui/TextInput.svelte';
+  import { deckStore, type DeckLoadResult } from '../stores/deck.svelte';
   import type { Article, DeckArticles } from '../types/article';
   import type { Deck } from '../types/deck';
   import type { Feed } from '../types/feed';
@@ -21,7 +22,7 @@
   const articleDateTime = new Intl.DateTimeFormat('ja-JP', {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  let decks = $state<Deck[]>([]);
+  const decks = $derived(deckStore.decks);
   let articles = $state(new Map<number, Article[]>());
   let feedIcons = $state<Record<number, string>>({});
   let brokenFeedIcons = $state<Record<number, string>>({});
@@ -59,13 +60,13 @@
   const message = (reason: unknown) => typeof reason === 'string' ? reason : '操作に失敗しました。もう一度お試しください。';
   const isArticleUrl = (url: string | null) => url !== null && /^https?:\/\//i.test(url);
 
-  async function load() {
+  async function load(result?: DeckLoadResult) {
     busy = true;
     error = '';
     try {
-      const result = await invoke<Deck[]>('list_decks');
+      const outcome = result ?? await deckStore.loadDecks();
+      if (!outcome.ok) throw outcome.reason;
       if (mounted) {
-        decks = result;
         loaded = true;
         await loadArticles();
       }
@@ -167,6 +168,12 @@
   }
 
   function focusList() { deckList?.focus(); }
+
+  $effect(() => {
+    if (!deckStore.additionRequested) return;
+    deckStore.clearAdditionRequest();
+    untrack(() => void open('create'));
+  });
 
   async function open(nextMode: typeof mode, deck: Deck | null = null, trigger = document.activeElement) {
     if (busy || !loaded) return;
@@ -273,8 +280,9 @@
     }
     busy = true;
     dialogError = '';
+    let result: DeckLoadResult | undefined;
     try {
-      if (mode === 'create') await invoke('create_deck', { name: trimmed });
+      if (mode === 'create') result = await deckStore.addDeck(trimmed);
       else if (mode === 'rename') await invoke('rename_deck', { id: target!.id, name: trimmed });
       else await invoke('delete_deck', { id: target!.id });
     } catch (reason) {
@@ -283,7 +291,7 @@
       return;
     }
     // A failed refresh must not leave a successful mutation looking retryable.
-    await load();
+    await load(result);
     dialog.close();
   }
 
@@ -396,14 +404,13 @@
 </script>
 
 <svelte:window onblur={stopDrag} />
-<Navigation onadd={() => void open('create')} onlist={focusList} onrefresh={refreshArticles}
-  busy={busy || !loaded} deckCount={decks.length} {refreshing} />
+<Navigation onlist={focusList} onrefresh={refreshArticles} busy={busy || !loaded} {refreshing} />
 <section class="content" aria-label="デック管理" aria-busy={busy}>
   {#if refreshError}<div class="notice" role="alert">{refreshError}</div>{/if}
-  {#if articleError}<div class="notice" role="alert">{articleError} <Button onclick={load} disabled={busy}>再読み込み</Button></div>{/if}
+  {#if articleError}<div class="notice" role="alert">{articleError} <Button onclick={() => load()} disabled={busy}>再読み込み</Button></div>{/if}
   {#if articleListLinkError}<div class="notice" role="alert">{articleListLinkError}</div>{/if}
   {#if error}
-    <div class="notice" role="alert">{error} <Button onclick={load} disabled={busy}>再読み込み</Button></div>
+    <div class="notice" role="alert">{error} <Button onclick={() => load()} disabled={busy}>再読み込み</Button></div>
   {/if}
   <span id="deck-reorder-hint" class="visually-hidden">ハンドルをドラッグするか、フォーカスして左右の矢印キーで移動できます。</span>
   <span class="visually-hidden" role="status">{reorderNotice}</span>
@@ -413,7 +420,7 @@
     {:else if loaded && decks.length === 0}
       <div class="empty">
         <p>デックがありません</p>
-        <Button variant="primary" onclick={() => open('create')} disabled={busy}><Plus size={14} aria-hidden="true" />デックを追加</Button>
+        <Button variant="primary" onclick={deckStore.requestAddition} disabled={busy}><Plus size={14} aria-hidden="true" />デックを追加</Button>
       </div>
     {/if}
     {#each decks as deck, index (deck.id)}
